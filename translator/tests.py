@@ -66,6 +66,15 @@ class TranslateApiAndHistoryTests(TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(TranslationHistory.objects.count(), 0)
 
+    def test_translate_api_invalid_json_returns_400(self):
+        response = self.client.post(
+            reverse('translator:translate_api'),
+            data='not-valid-json',
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()['success'])
+
     def test_history_delete_and_clear(self):
         entry1 = TranslationHistory.objects.create(
             source_language='en',

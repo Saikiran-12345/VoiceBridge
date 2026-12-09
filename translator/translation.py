@@ -98,6 +98,9 @@ EXTRA_ALIASES = {
         'hi': 'నమస్కారం',
         'sorry': 'క్షమించండి',
         'thanks': 'ధన్యవాదాలు',
+        'where is the washroom': 'వాష్‌రూమ్ ఎక్కడ ఉంది?',
+        'what is the wifi password': 'వై-ఫై పాస్‌వర్డ్ ఏమిటి?',
+        'i am not well': 'నాకు ఆరోగ్యం బాగోలేదు',
     },
     ('te', 'en'): {
         'హలో': 'Hello',
