@@ -18,7 +18,9 @@
 
         <div id="browser-warning" class="alert alert-warning" hidden></div>
 
-        <div class="card translator-card">
+        <div class="card translator-card" id="translator-app" data-translate-url="{% url 'translator:translate_api' %}">
+            {% csrf_token %}
+            {{ languages|json_script:"languages-data" }}
             <div class="language-bar">
                 <div class="field">
                     <label for="source-lang">Source Language</label>

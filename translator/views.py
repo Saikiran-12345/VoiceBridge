@@ -1,6 +1,10 @@
-from django.shortcuts import render
+import json
 
-from .translation import SUPPORTED_LANGUAGES
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_POST
+
+from .translation import SUPPORTED_LANGUAGES, translate_phrase
 
 
 def home(request):
@@ -17,6 +21,39 @@ def translator_view(request):
             'active_page': 'translator',
             'languages': SUPPORTED_LANGUAGES,
         },
+    )
+
+
+@require_POST
+def translate_api(request):
+    """Translate a supported phrase via JSON POST request."""
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse(
+            {'success': False, 'error': 'Invalid JSON request payload.'},
+            status=400,
+        )
+
+    source_text = str(payload.get('text', '')).strip()
+    source_lang = str(payload.get('source_lang', '')).strip()
+    target_lang = str(payload.get('target_lang', '')).strip()
+
+    result = translate_phrase(source_text, source_lang, target_lang)
+    if not result.success:
+        return JsonResponse(
+            {'success': False, 'error': result.error_message},
+            status=422,
+        )
+
+    return JsonResponse(
+        {
+            'success': True,
+            'source_text': source_text,
+            'translated_text': result.translated_text,
+            'source_lang': source_lang,
+            'target_lang': target_lang,
+        }
     )
 
 
