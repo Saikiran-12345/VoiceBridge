@@ -1,20 +1,24 @@
 """
 Translation module for VoiceBridge.
 
-Provides an isolated, offline multi-language phrasebook engine supporting
-Telugu, Hindi, Tamil, and English across all 12 directional pairs.
-Structured so additional languages or an external translation provider
-can be plugged in cleanly later.
+Provides a two-tier translation engine supporting Telugu, Hindi, Tamil, and
+English across all 12 directional pairs:
+1. Instant offline phrasebook lookup for common and emergency phrases.
+2. Online translation fallback (via Google Translate gtx endpoint and
+   deep-translator's MyMemoryTranslator) for any custom sentence.
 """
 
 import re
 from dataclasses import dataclass, field
 
+import requests
+from deep_translator import MyMemoryTranslator
+
 SUPPORTED_LANGUAGES = {
-    'te': {'name': 'Telugu', 'native_name': 'తెలుగు', 'speech_code': 'te-IN'},
-    'hi': {'name': 'Hindi', 'native_name': 'हिन्दी', 'speech_code': 'hi-IN'},
-    'ta': {'name': 'Tamil', 'native_name': 'தமிழ்', 'speech_code': 'ta-IN'},
-    'en': {'name': 'English', 'native_name': 'English', 'speech_code': 'en-US'},
+    'te': {'name': 'Telugu', 'native_name': 'తెలుగు', 'speech_code': 'te-IN', 'mymemory_code': 'te-IN'},
+    'hi': {'name': 'Hindi', 'native_name': 'हिन्दी', 'speech_code': 'hi-IN', 'mymemory_code': 'hi-IN'},
+    'ta': {'name': 'Tamil', 'native_name': 'தமிழ்', 'speech_code': 'ta-IN', 'mymemory_code': 'ta-IN'},
+    'en': {'name': 'English', 'native_name': 'English', 'speech_code': 'en-US', 'mymemory_code': 'en-GB'},
 }
 
 CATEGORY_LABELS = {
@@ -497,6 +501,7 @@ class TranslationResult:
     translated_text: str = ''
     error_message: str = ''
     suggestions: list[str] = field(default_factory=list)
+    source_type: str = ''
 
 
 def normalize_phrase(text: str) -> str:
@@ -558,12 +563,50 @@ def suggest_phrases(text: str, source_lang: str, limit: int = 3) -> list[str]:
     return [phrase for _, phrase in scored[:limit]]
 
 
+def _translate_online(text: str, source_lang: str, target_lang: str) -> str:
+    """
+    Translate arbitrary text using an online translation provider.
+
+    Tries the lightweight Google Translate JSON endpoint first and falls back to
+    deep-translator's MyMemoryTranslator. Raises an exception if unavailable.
+    """
+    try:
+        response = requests.get(
+            'https://translate.googleapis.com/translate_a/single',
+            params={
+                'client': 'gtx',
+                'sl': source_lang,
+                'tl': target_lang,
+                'dt': 't',
+                'q': text,
+            },
+            timeout=8,
+        )
+        response.raise_for_status()
+        data = response.json()
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = ''.join(part[0] for part in data[0] if part and part[0]).strip()
+            if translated:
+                return translated
+    except Exception:
+        pass
+
+    src_mm = SUPPORTED_LANGUAGES[source_lang]['mymemory_code']
+    tgt_mm = SUPPORTED_LANGUAGES[target_lang]['mymemory_code']
+    translated = MyMemoryTranslator(source=src_mm, target=tgt_mm).translate(text)
+    if translated and translated.strip():
+        return translated.strip()
+
+    raise ValueError('Empty translation returned by online provider.')
+
+
 def translate_phrase(text: str, source_lang: str, target_lang: str) -> TranslationResult:
     """
-    Translate a supported phrase using the offline phrasebook.
+    Translate any user phrase or sentence.
 
-    Returns an honest error message (and keyword suggestions if available)
-    when the phrase is not in the phrasebook.
+    Checks the offline phrasebook first for instant, guaranteed translations.
+    For arbitrary sentences outside the phrasebook, falls back to the online
+    translation provider and returns an honest error if offline.
     """
     if not text or not text.strip():
         return TranslationResult(
@@ -591,19 +634,31 @@ def translate_phrase(text: str, source_lang: str, target_lang: str) -> Translati
         )
 
     normalized = normalize_phrase(text)
-    translated = pair_dict.get(normalized)
-    if not translated:
+    phrasebook_match = pair_dict.get(normalized)
+    if phrasebook_match:
+        return TranslationResult(
+            success=True,
+            translated_text=phrasebook_match,
+            source_type='phrasebook',
+        )
+
+    try:
+        online_translated = _translate_online(text.strip(), source_lang, target_lang)
+        return TranslationResult(
+            success=True,
+            translated_text=online_translated,
+            source_type='online',
+        )
+    except Exception:
         suggestions = suggest_phrases(text, source_lang)
         return TranslationResult(
             success=False,
             error_message=(
-                'Phrase not found in the offline phrasebook. '
-                'Arbitrary sentences are not translated without an external engine.'
+                'Phrase is not in the offline phrasebook, and the online translation '
+                'service could not be reached. Please check your internet connection.'
             ),
             suggestions=suggestions,
         )
-
-    return TranslationResult(success=True, translated_text=translated)
 
 
 def get_grouped_emergency_phrases():

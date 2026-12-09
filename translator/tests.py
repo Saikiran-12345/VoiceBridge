@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -8,20 +9,33 @@ from .translation import translate_phrase
 
 
 class TranslationModuleTests(TestCase):
-    def test_english_to_telugu_hindi_tamil(self):
-        self.assertEqual(translate_phrase('Hello!', 'en', 'te').translated_text, 'నమస్కారం')
-        self.assertEqual(translate_phrase('Hello!', 'en', 'hi').translated_text, 'नमस्ते')
-        self.assertEqual(translate_phrase('Hello!', 'en', 'ta').translated_text, 'வணக்கம்')
+    def test_english_to_telugu_hindi_tamil_phrasebook(self):
+        res_te = translate_phrase('Hello!', 'en', 'te')
+        res_hi = translate_phrase('Hello!', 'en', 'hi')
+        res_ta = translate_phrase('Hello!', 'en', 'ta')
+        self.assertEqual(res_te.translated_text, 'నమస్కారం')
+        self.assertEqual(res_te.source_type, 'phrasebook')
+        self.assertEqual(res_hi.translated_text, 'नमस्ते')
+        self.assertEqual(res_ta.translated_text, 'வணக்கம்')
 
     def test_cross_indian_language_translations(self):
         self.assertEqual(translate_phrase('ధన్యవాదాలు', 'te', 'hi').translated_text, 'धन्यवाद')
         self.assertEqual(translate_phrase('நன்றி', 'ta', 'te').translated_text, 'ధన్యవాదాలు')
         self.assertEqual(translate_phrase('मुझे पानी चाहिए', 'hi', 'ta').translated_text, 'எனக்குத் தண்ணீர் வேண்டும்')
 
-    def test_unsupported_phrase_returns_honest_error_and_suggestions(self):
+    @patch('translator.translation._translate_online', return_value='నేను రేపు మార్కెట్‌కి వెళ్తున్నాను')
+    def test_arbitrary_sentence_uses_online_fallback(self, mock_online):
+        result = translate_phrase('I am going to the market tomorrow', 'en', 'te')
+        self.assertTrue(result.success)
+        self.assertEqual(result.source_type, 'online')
+        self.assertEqual(result.translated_text, 'నేను రేపు మార్కెట్‌కి వెళ్తున్నాను')
+        mock_online.assert_called_once_with('I am going to the market tomorrow', 'en', 'te')
+
+    @patch('translator.translation._translate_online', side_effect=ConnectionError('offline'))
+    def test_offline_error_returns_honest_message_and_suggestions(self, _mock_online):
         result = translate_phrase('I urgently need the nearest hospital directions', 'en', 'hi')
         self.assertFalse(result.success)
-        self.assertIn('not found in the offline phrasebook', result.error_message)
+        self.assertIn('online translation service could not be reached', result.error_message)
         self.assertIn('Where is the nearest hospital?', result.suggestions)
 
     def test_same_language_rejected(self):
@@ -36,7 +50,7 @@ class TranslateApiAndHistoryTests(TestCase):
             response = self.client.get(reverse(route_name))
             self.assertEqual(response.status_code, 200)
 
-    def test_translate_api_saves_history_for_hindi_and_tamil(self):
+    def test_translate_api_saves_history_for_phrasebook_match(self):
         response = self.client.post(
             reverse('translator:translate_api'),
             data=json.dumps(
@@ -52,13 +66,36 @@ class TranslateApiAndHistoryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertTrue(payload['success'])
+        self.assertEqual(payload['translation_source'], 'phrasebook')
         self.assertEqual(payload['translated_text'], 'நீங்கள் எப்படி இருக்கிறீர்கள்?')
         self.assertEqual(TranslationHistory.objects.count(), 1)
         entry = TranslationHistory.objects.first()
         self.assertEqual(entry.speaker_label, 'Person A')
         self.assertEqual(entry.target_language, 'ta')
 
-    def test_translate_api_unsupported_phrase_returns_suggestions_and_does_not_save(self):
+    @patch('translator.translation._translate_online', return_value='मैं कल बाजार जा रहा हूं')
+    def test_translate_api_saves_arbitrary_online_translation(self, _mock_online):
+        response = self.client.post(
+            reverse('translator:translate_api'),
+            data=json.dumps(
+                {
+                    'text': 'I am going to the market tomorrow',
+                    'source_lang': 'en',
+                    'target_lang': 'hi',
+                    'speaker': 'Single Mode',
+                }
+            ),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload['success'])
+        self.assertEqual(payload['translation_source'], 'online')
+        self.assertEqual(payload['translated_text'], 'मैं कल बाजार जा रहा हूं')
+        self.assertEqual(TranslationHistory.objects.count(), 1)
+
+    @patch('translator.translation._translate_online', side_effect=ConnectionError('offline'))
+    def test_translate_api_offline_failure_returns_suggestions_and_does_not_save(self, _mock_online):
         response = self.client.post(
             reverse('translator:translate_api'),
             data=json.dumps({'text': 'Where is hospital right now', 'source_lang': 'en', 'target_lang': 'hi'}),

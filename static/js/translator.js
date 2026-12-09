@@ -505,13 +505,16 @@ function initTranslatorPage() {
             lastTranslatedLang = data.target_lang;
             appendConversationBubble(data, speakerUsed);
 
+            const engineLabel =
+                data.translation_source === 'online' ? 'online translator' : 'offline phrasebook';
+
             if (isConversationMode) {
                 switchSpeakerTurn();
                 showFeedback(
-                    `Translated for Person ${speakerUsed} and saved to history. Ready for Person ${activeSpeaker} to reply.`
+                    `Translated via ${engineLabel} for Person ${speakerUsed} and saved to history. Ready for Person ${activeSpeaker} to reply.`
                 );
             } else {
-                showFeedback('Phrase translated and saved to history.');
+                showFeedback(`Translated via ${engineLabel} and saved to history.`);
             }
 
             if (autoSpeakToggle && autoSpeakToggle.checked) {

@@ -5,8 +5,8 @@ VoiceBridge is a Django web application designed to help two people who speak di
 ## Project Objectives
 
 - Enable two-way voice-assisted communication across Telugu, Hindi, Tamil, and English speakers.
-- Use browser-native speech APIs for microphone speech capture and spoken output without paid third-party APIs.
-- Provide an honest, offline Python phrasebook translator with keyword suggestions for unsupported inputs instead of fake translations.
+- Use browser-native speech APIs for microphone speech capture and spoken output without paid API keys.
+- Combine an instant offline Python phrasebook (for common/emergency phrases) with online translation (for any custom sentence), while reporting clear errors when offline.
 - Persist translation history locally using Django ORM and SQLite.
 - Offer searchable quick-tap phrases and categorized emergency/travel phrases with instant voice playback.
 
@@ -16,7 +16,7 @@ VoiceBridge is a Django web application designed to help two people who speak di
 - **Voice Translator (`/translator/`)**:
   - Language selection across **Telugu (`te`)**, **Hindi (`hi`)**, **Tamil (`ta`)**, and **English (`en`)** with one-click swap.
   - Browser microphone recording via the **Web Speech API** with permission error handling and graceful fallback for unsupported browsers.
-  - Offline Python phrasebook lookup via a CSRF-protected Django JSON endpoint (`/api/translate/`), with clickable keyword suggestions when a phrase is not matched.
+  - Two-tier Python translation via a CSRF-protected Django JSON endpoint (`/api/translate/`): instant offline phrasebook lookup first, followed by online translation (`requests` + `deep-translator`) for any custom sentence or phrase.
   - **Quick Phrases** browser with live search and category filtering—tap any phrase in your chosen source language to translate immediately.
   - Spoken output via the **SpeechSynthesis API** with Play, Stop, optional **Auto-speak translation**, and **Copy Text** controls.
 - **Two-Person Conversation Mode**: Alternating `Person A` and `Person B` conversation bubbles that automatically flip translation direction after each turn.
@@ -141,8 +141,8 @@ python manage.py test
 
 ## Current Translation Limitations
 
-- This MVP uses a **local offline phrasebook** (`translator/translation.py`) for Telugu, Hindi, Tamil, and English rather than an external paid translation API.
-- Only phrases included in the phrasebook (and normalized variants) are translated. Unsupported or arbitrary sentences return an explicit message (plus keyword suggestions when available) instead of fake or guessed translations.
+- Common and emergency phrases are matched instantly offline from `translator/translation.py`.
+- Any custom or arbitrary sentence outside the offline phrasebook uses the online translation fallback (`requests` + `deep-translator`), which requires an active internet connection. When offline, VoiceBridge returns an honest error message and keyword suggestions instead of fake translations.
 
 ## Future Enhancements
 

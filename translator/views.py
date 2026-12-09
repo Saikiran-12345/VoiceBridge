@@ -78,6 +78,7 @@ def translate_api(request):
             'source_lang': source_lang,
             'target_lang': target_lang,
             'speaker': speaker_label,
+            'translation_source': result.source_type,
         }
     )
 
