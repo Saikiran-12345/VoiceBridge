@@ -7,6 +7,8 @@ from django.views.decorators.http import require_POST
 
 from .models import TranslationHistory
 from .translation import (
+    CATEGORY_LABELS,
+    PHRASE_ENTRIES,
     SUPPORTED_LANGUAGES,
     get_grouped_emergency_phrases,
     translate_phrase,
@@ -26,6 +28,8 @@ def translator_view(request):
         {
             'active_page': 'translator',
             'languages': SUPPORTED_LANGUAGES,
+            'phrase_entries': PHRASE_ENTRIES,
+            'category_labels': CATEGORY_LABELS,
         },
     )
 
@@ -49,7 +53,11 @@ def translate_api(request):
     result = translate_phrase(source_text, source_lang, target_lang)
     if not result.success:
         return JsonResponse(
-            {'success': False, 'error': result.error_message},
+            {
+                'success': False,
+                'error': result.error_message,
+                'suggestions': result.suggestions,
+            },
             status=422,
         )
 

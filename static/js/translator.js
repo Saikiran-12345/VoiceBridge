@@ -18,13 +18,13 @@ function initNavigation() {
     }
 }
 
-function getLanguageMetadata() {
-    const dataEl = document.getElementById('languages-data');
-    if (!dataEl) return {};
+function readJsonScript(elementId, fallback) {
+    const dataEl = document.getElementById(elementId);
+    if (!dataEl) return fallback;
     try {
         return JSON.parse(dataEl.textContent);
     } catch {
-        return {};
+        return fallback;
     }
 }
 
@@ -72,7 +72,7 @@ function speakWithBrowser(text, langCode, languages, onStatus) {
 }
 
 function initSpeechButtons() {
-    const languages = getLanguageMetadata();
+    const languages = readJsonScript('languages-data', {});
     const speechFeedback = document.getElementById('speech-feedback');
 
     if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
@@ -117,23 +117,56 @@ function initConfirmForms() {
 function initEmergencyFilters() {
     const tabs = document.querySelectorAll('.js-category-tab');
     const sections = document.querySelectorAll('[data-category-section]');
+    const searchInput = document.getElementById('emergency-search');
+    const emptyNotice = document.getElementById('emergency-empty-search');
     if (!tabs.length || !sections.length) return;
+
+    let selectedCategory = 'all';
+
+    function applyEmergencyFilters() {
+        const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        let totalVisible = 0;
+
+        sections.forEach((section) => {
+            const matchesCategory = selectedCategory === 'all' || section.dataset.categorySection === selectedCategory;
+            if (!matchesCategory) {
+                section.hidden = true;
+                return;
+            }
+
+            let sectionVisible = 0;
+            section.querySelectorAll('.js-emergency-card').forEach((card) => {
+                const haystack = card.dataset.searchText || '';
+                const matchesSearch = !query || haystack.includes(query);
+                card.hidden = !matchesSearch;
+                if (matchesSearch) sectionVisible += 1;
+            });
+
+            section.hidden = sectionVisible === 0;
+            totalVisible += sectionVisible;
+        });
+
+        if (emptyNotice) {
+            emptyNotice.hidden = totalVisible > 0;
+        }
+    }
 
     tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
-            const selected = tab.dataset.category;
+            selectedCategory = tab.dataset.category || 'all';
             tabs.forEach((btn) => {
                 const isActive = btn === tab;
                 btn.setAttribute('aria-pressed', String(isActive));
                 btn.classList.toggle('btn-primary', isActive);
                 btn.classList.toggle('btn-secondary', !isActive);
             });
-
-            sections.forEach((section) => {
-                section.hidden = selected !== 'all' && section.dataset.categorySection !== selected;
-            });
+            applyEmergencyFilters();
         });
     });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', applyEmergencyFilters);
+    }
 }
 
 function initTranslatorPage() {
@@ -141,7 +174,8 @@ function initTranslatorPage() {
     if (!app) return;
 
     const translateUrl = app.dataset.translateUrl;
-    const languages = getLanguageMetadata();
+    const languages = readJsonScript('languages-data', {});
+    const phraseEntries = readJsonScript('phrase-entries-data', []);
 
     const modeSingleBtn = document.getElementById('mode-single-btn');
     const modeConvBtn = document.getElementById('mode-conversation-btn');
@@ -155,18 +189,25 @@ function initTranslatorPage() {
     const startRecordBtn = document.getElementById('start-record-btn');
     const stopRecordBtn = document.getElementById('stop-record-btn');
     const statusPill = document.getElementById('recording-status');
+    const autoSpeakToggle = document.getElementById('auto-speak-toggle');
     const browserWarning = document.getElementById('browser-warning');
     const sourceTextEl = document.getElementById('source-text');
     const translatedTextEl = document.getElementById('translated-text');
     const translateBtn = document.getElementById('translate-btn');
     const playVoiceBtn = document.getElementById('play-voice-btn');
     const stopVoiceBtn = document.getElementById('stop-voice-btn');
+    const copyBtn = document.getElementById('copy-translation-btn');
     const clearBtn = document.getElementById('clear-conversation-btn');
     const feedbackEl = document.getElementById('translation-feedback');
+    const suggestionBox = document.getElementById('suggestion-box');
 
     const feedEl = document.getElementById('conversation-feed');
     const emptyStateEl = document.getElementById('conversation-empty');
     const countEl = document.getElementById('conversation-count');
+
+    const quickListEl = document.getElementById('quick-phrases-list');
+    const quickSearchEl = document.getElementById('quick-phrase-search');
+    const quickCatButtons = document.querySelectorAll('.js-quick-cat-btn');
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
@@ -175,6 +216,7 @@ function initTranslatorPage() {
     let activeSpeaker = 'A';
     let messageCount = 0;
     let lastTranslatedLang = targetLangEl.value;
+    let selectedQuickCategory = 'all';
 
     function showWarning(message) {
         browserWarning.textContent = message;
@@ -190,6 +232,85 @@ function initTranslatorPage() {
     function clearFeedback() {
         feedbackEl.textContent = '';
         feedbackEl.hidden = true;
+        if (suggestionBox) {
+            suggestionBox.innerHTML = '';
+            suggestionBox.hidden = true;
+        }
+    }
+
+    function renderSuggestions(suggestions) {
+        if (!suggestionBox || !Array.isArray(suggestions) || suggestions.length === 0) {
+            return;
+        }
+        suggestionBox.innerHTML = '';
+
+        const label = document.createElement('span');
+        label.className = 'suggestion-label';
+        label.textContent = 'Did you mean:';
+        suggestionBox.appendChild(label);
+
+        suggestions.forEach((phrase) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'btn btn-sm btn-secondary phrase-chip';
+            chip.textContent = phrase;
+            chip.addEventListener('click', async () => {
+                sourceTextEl.value = phrase;
+                await requestTranslation(phrase);
+            });
+            suggestionBox.appendChild(chip);
+        });
+
+        suggestionBox.hidden = false;
+    }
+
+    function renderQuickPhrases() {
+        if (!quickListEl) return;
+        const srcLang = sourceLangEl.value;
+        const tgtLang = targetLangEl.value;
+        const query = (quickSearchEl ? quickSearchEl.value : '').trim().toLowerCase();
+
+        const filtered = phraseEntries.filter((entry) => {
+            const matchesCat = selectedQuickCategory === 'all' || entry.category === selectedQuickCategory;
+            if (!matchesCat) return false;
+            if (!query) return true;
+            return Object.values(entry).some((val) => String(val).toLowerCase().includes(query));
+        });
+
+        quickListEl.innerHTML = '';
+
+        if (filtered.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'empty-state';
+            empty.textContent = 'No quick phrases match your search.';
+            quickListEl.appendChild(empty);
+            return;
+        }
+
+        filtered.forEach((entry) => {
+            const sourcePhrase = entry[srcLang] || entry.en;
+            const targetHint = entry[tgtLang] || '';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'phrase-chip-card';
+            btn.title = targetHint ? `Translates to: ${targetHint}` : sourcePhrase;
+
+            const mainSpan = document.createElement('span');
+            mainSpan.className = 'phrase-chip-main';
+            mainSpan.textContent = sourcePhrase;
+
+            const subSpan = document.createElement('span');
+            subSpan.className = 'phrase-chip-sub';
+            subSpan.textContent = targetHint;
+
+            btn.appendChild(mainSpan);
+            btn.appendChild(subSpan);
+            btn.addEventListener('click', async () => {
+                sourceTextEl.value = sourcePhrase;
+                await requestTranslation(sourcePhrase);
+            });
+            quickListEl.appendChild(btn);
+        });
     }
 
     function setRecordingState(active, statusText) {
@@ -230,13 +351,14 @@ function initTranslatorPage() {
         stopRecordBtn.disabled = true;
         statusPill.textContent = 'Voice input unavailable';
         showWarning(
-            'Web Speech API is not supported in this browser. You can still type supported phrases below and use translation.'
+            'Web Speech API is not supported in this browser. You can still type supported phrases or tap any Quick Phrase below.'
         );
     }
 
     if (!('speechSynthesis' in window)) {
         playVoiceBtn.disabled = true;
         stopVoiceBtn.disabled = true;
+        if (autoSpeakToggle) autoSpeakToggle.disabled = true;
     }
 
     function swapLanguages() {
@@ -244,6 +366,7 @@ function initTranslatorPage() {
         sourceLangEl.value = targetLangEl.value;
         targetLangEl.value = prevSource;
         updateSpeakerUI();
+        renderQuickPhrases();
     }
 
     function switchSpeakerTurn() {
@@ -267,6 +390,7 @@ function initTranslatorPage() {
             if (other) targetLangEl.value = other;
         }
         updateSpeakerUI();
+        renderQuickPhrases();
     });
 
     targetLangEl.addEventListener('change', () => {
@@ -275,7 +399,25 @@ function initTranslatorPage() {
             if (other) sourceLangEl.value = other;
         }
         updateSpeakerUI();
+        renderQuickPhrases();
     });
+
+    quickCatButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            selectedQuickCategory = btn.dataset.category || 'all';
+            quickCatButtons.forEach((item) => {
+                const isActive = item === btn;
+                item.setAttribute('aria-pressed', String(isActive));
+                item.classList.toggle('btn-primary', isActive);
+                item.classList.toggle('btn-secondary', !isActive);
+            });
+            renderQuickPhrases();
+        });
+    });
+
+    if (quickSearchEl) {
+        quickSearchEl.addEventListener('input', renderQuickPhrases);
+    }
 
     function appendConversationBubble(data, speakerUsed) {
         if (emptyStateEl) {
@@ -355,6 +497,7 @@ function initTranslatorPage() {
             if (!response.ok || !data.success) {
                 translatedTextEl.value = '';
                 showFeedback(data.error || 'Translation could not be completed.', true);
+                renderSuggestions(data.suggestions);
                 return null;
             }
 
@@ -370,6 +513,11 @@ function initTranslatorPage() {
             } else {
                 showFeedback('Phrase translated and saved to history.');
             }
+
+            if (autoSpeakToggle && autoSpeakToggle.checked) {
+                speakWithBrowser(data.translated_text, data.target_lang, languages, showFeedback);
+            }
+
             return data;
         } catch {
             showFeedback('Unable to reach the Django translation server.', true);
@@ -465,6 +613,26 @@ function initTranslatorPage() {
         }
     });
 
+    if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+            const text = translatedTextEl.value.trim();
+            if (!text) {
+                showFeedback('Translate a phrase first before copying.', true);
+                return;
+            }
+            if (!navigator.clipboard || !navigator.clipboard.writeText) {
+                showFeedback('Clipboard copy is unavailable in this browser.', true);
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(text);
+                showFeedback('Translated text copied to clipboard.');
+            } catch {
+                showFeedback('Could not copy text to clipboard.', true);
+            }
+        });
+    }
+
     clearBtn.addEventListener('click', () => {
         sourceTextEl.value = '';
         translatedTextEl.value = '';
@@ -482,4 +650,6 @@ function initTranslatorPage() {
         lastTranslatedLang = targetLangEl.value;
         updateSpeakerUI();
     });
+
+    renderQuickPhrases();
 }

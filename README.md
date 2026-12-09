@@ -1,26 +1,27 @@
 # VoiceBridge – Breaking Language Barriers Through Voice
 
-VoiceBridge is a Django web application designed to help two people who speak different languages communicate face-to-face using voice input, phrase translation, and audio playback. The initial MVP supports **Telugu ↔ English** and is structured so Hindi and other Indian languages can be added cleanly.
+VoiceBridge is a Django web application designed to help two people who speak different languages communicate face-to-face using voice input, phrase translation, and audio playback. It supports **Telugu, Hindi, Tamil, and English** across all 12 language directions.
 
 ## Project Objectives
 
-- Enable two-way voice-assisted communication between Telugu and English speakers.
+- Enable two-way voice-assisted communication across Telugu, Hindi, Tamil, and English speakers.
 - Use browser-native speech APIs for microphone speech capture and spoken output without paid third-party APIs.
-- Provide an honest, offline Python phrasebook translator that never fabricates translations for unsupported sentences.
+- Provide an honest, offline Python phrasebook translator with keyword suggestions for unsupported inputs instead of fake translations.
 - Persist translation history locally using Django ORM and SQLite.
-- Offer quick access to categorized emergency and travel phrases with voice playback.
+- Offer searchable quick-tap phrases and categorized emergency/travel phrases with instant voice playback.
 
 ## Features
 
 - **Landing Page (`/`)**: Introduces VoiceBridge, its purpose, core features, and direct links to start translating or browse emergency phrases.
 - **Voice Translator (`/translator/`)**:
-  - Language selection (`Telugu` ↔ `English`) with one-click swap.
+  - Language selection across **Telugu (`te`)**, **Hindi (`hi`)**, **Tamil (`ta`)**, and **English (`en`)** with one-click swap.
   - Browser microphone recording via the **Web Speech API** with permission error handling and graceful fallback for unsupported browsers.
-  - Offline Python phrasebook lookup via a CSRF-protected Django JSON endpoint (`/api/translate/`).
-  - Spoken output via the **SpeechSynthesis API** with Play and Stop controls.
+  - Offline Python phrasebook lookup via a CSRF-protected Django JSON endpoint (`/api/translate/`), with clickable keyword suggestions when a phrase is not matched.
+  - **Quick Phrases** browser with live search and category filtering—tap any phrase in your chosen source language to translate immediately.
+  - Spoken output via the **SpeechSynthesis API** with Play, Stop, optional **Auto-speak translation**, and **Copy Text** controls.
 - **Two-Person Conversation Mode**: Alternating `Person A` and `Person B` conversation bubbles that automatically flip translation direction after each turn.
 - **Conversation History (`/history/`)**: Stores source language, target language, original text, translated text, speaker label, and timestamp in SQLite, with individual delete and clear-all actions.
-- **Emergency Phrases (`/emergency/`)**: Categorized Telugu ↔ English phrases for Medical Emergencies, Asking for Directions, Railway Stations, Hotels, Transportation, and General Communication, each with English and Telugu audio playback buttons.
+- **Emergency & Everyday Phrases (`/emergency/`)**: Searchable, categorized phrases for Medical Emergencies, Asking for Directions, Railway Stations, Hotels, Transportation, Food & Shopping, and General Communication, with instant audio playback for English, Telugu, Hindi, and Tamil.
 
 ## Technology Stack
 
@@ -126,26 +127,26 @@ python manage.py test
 ## How to Use the Application
 
 1. Open **Translator** from the navigation bar or click **Start Translating** on the home page.
-2. Choose **Single Mode** or **Two-Person Mode**, and select your source and target languages (for example, `English` → `Telugu`).
-3. Click **Start Recording**, allow microphone permission when prompted, and speak a supported phrase (or type a phrase into the input box and click **Translate**).
-4. View the translated text and click **Play Translated Voice** to hear it read aloud.
+2. Choose **Single Mode** or **Two-Person Mode**, and select any source and target language among Telugu, Hindi, Tamil, and English.
+3. Click **Start Recording**, allow microphone permission when prompted, and speak a supported phrase—or type a phrase or tap any **Quick Phrase** chip below.
+4. View the translated text, click **Play Translated Voice** (or enable **Auto-speak translation**), or click **Copy Text** to copy it.
 5. In **Two-Person Mode**, each translated message is added as a `Person A` or `Person B` bubble and the active language direction automatically flips for the reply.
 6. Visit **History** to review, replay, delete individual entries, or clear all saved translations.
-7. Visit **Emergency Phrases** to filter by situation and play English or Telugu phrases immediately.
+7. Visit **Emergency Phrases** to search by keyword, filter by category, and play English, Telugu, Hindi, or Tamil phrases immediately.
 
 ## Browser Compatibility Limitations
 
-- **Web Speech API (`SpeechRecognition`)**: Supported primarily in Chromium-based browsers (Chrome, Edge) over `localhost` or HTTPS. Firefox and some mobile browsers do not support `SpeechRecognition`; VoiceBridge displays a clear warning and allows typing phrases manually as a fallback.
-- **SpeechSynthesis Voices**: English voices are available on most systems, while Telugu (`te-IN`) voice availability depends on the operating system and browser voice packs installed. If a dedicated voice is missing, VoiceBridge notifies the user clearly.
+- **Web Speech API (`SpeechRecognition`)**: Supported primarily in Chromium-based browsers (Chrome, Edge) over `localhost` or HTTPS. Firefox and some mobile browsers do not support `SpeechRecognition`; VoiceBridge displays a clear warning and allows typing or tapping Quick Phrases as a fallback.
+- **SpeechSynthesis Voices**: English voices are available on most systems, while Telugu (`te-IN`), Hindi (`hi-IN`), and Tamil (`ta-IN`) voice availability depends on the operating system and browser voice packs installed. If a dedicated voice is missing, VoiceBridge notifies the user clearly.
 
 ## Current Translation Limitations
 
-- This MVP uses a **local offline Telugu ↔ English phrasebook** (`translator/translation.py`) rather than an external paid translation API.
-- Only phrases included in the phrasebook (and normalized variants) are translated. Unsupported or arbitrary sentences return an explicit message instead of fake or guessed translations.
+- This MVP uses a **local offline phrasebook** (`translator/translation.py`) for Telugu, Hindi, Tamil, and English rather than an external paid translation API.
+- Only phrases included in the phrasebook (and normalized variants) are translated. Unsupported or arbitrary sentences return an explicit message (plus keyword suggestions when available) instead of fake or guessed translations.
 
 ## Future Enhancements
 
-- Add Hindi (`hi`) and additional Indian regional languages to `translator/translation.py`.
+- Add more Indian languages (Kannada, Malayalam, Marathi, Bengali) to `translator/translation.py`.
 - Integrate an approved open-source or cloud translation provider behind the existing `translate_phrase()` interface.
 - Export saved conversation transcripts and add user-customizable personal phrases.
 
@@ -153,7 +154,7 @@ python manage.py test
 
 Add screenshots of the deployed or locally running UI here:
 
-- `Home Page` — Landing page with hero preview and feature overview
-- `Translator (Single & Two-Person Mode)` — Voice capture, phrasebook translation, and conversation bubbles
+- `Home Page` — Landing page with 4-language hero preview and feature overview
+- `Translator (Single & Two-Person Mode)` — Voice capture, Quick Phrases, suggestions, and conversation bubbles
 - `Conversation History` — SQLite-backed translation log with delete/clear actions
-- `Emergency Phrases` — Categorized medical, travel, and general phrases with audio controls
+- `Emergency Phrases` — Searchable 4-language emergency, travel, and food/shopping phrase cards

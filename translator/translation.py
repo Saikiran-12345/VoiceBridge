@@ -1,16 +1,19 @@
 """
 Translation module for VoiceBridge.
 
-Provides an isolated, offline Telugu <-> English phrasebook engine.
-Structured so additional languages (e.g., Hindi) or an external
-translation provider can be plugged in cleanly later.
+Provides an isolated, offline multi-language phrasebook engine supporting
+Telugu, Hindi, Tamil, and English across all 12 directional pairs.
+Structured so additional languages or an external translation provider
+can be plugged in cleanly later.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 SUPPORTED_LANGUAGES = {
     'te': {'name': 'Telugu', 'native_name': 'తెలుగు', 'speech_code': 'te-IN'},
+    'hi': {'name': 'Hindi', 'native_name': 'हिन्दी', 'speech_code': 'hi-IN'},
+    'ta': {'name': 'Tamil', 'native_name': 'தமிழ்', 'speech_code': 'ta-IN'},
     'en': {'name': 'English', 'native_name': 'English', 'speech_code': 'en-US'},
 }
 
@@ -21,90 +24,469 @@ CATEGORY_LABELS = {
     'railway': 'Railway Stations',
     'hotels': 'Hotels',
     'transportation': 'Transportation',
+    'food_shopping': 'Food & Shopping',
 }
 
-# Canonical phrase entries shared by both the translator and emergency pages.
+# Canonical phrase entries shared across the translator, quick-phrases, and emergency pages.
 PHRASE_ENTRIES = [
     # General communication
-    {'category': 'general', 'en': 'Hello', 'te': 'నమస్కారం'},
-    {'category': 'general', 'en': 'Good morning', 'te': 'శుభోదయం'},
-    {'category': 'general', 'en': 'Good afternoon', 'te': 'శుభ మధ్యాహ్నం'},
-    {'category': 'general', 'en': 'Good evening', 'te': 'శుభ సాయంత్రం'},
-    {'category': 'general', 'en': 'Good night', 'te': 'శుభ రాత్రి'},
-    {'category': 'general', 'en': 'How are you?', 'te': 'మీరు ఎలా ఉన్నారు?'},
-    {'category': 'general', 'en': 'I am fine', 'te': 'నేను బాగున్నాను'},
-    {'category': 'general', 'en': 'Thank you', 'te': 'ధన్యవాదాలు'},
-    {'category': 'general', 'en': 'Thank you very much', 'te': 'చాలా ధన్యవాదాలు'},
-    {'category': 'general', 'en': 'Please', 'te': 'దయచేసి'},
-    {'category': 'general', 'en': 'Excuse me', 'te': 'క్షమించండి'},
-    {'category': 'general', 'en': 'Yes', 'te': 'అవును'},
-    {'category': 'general', 'en': 'No', 'te': 'కాదు'},
-    {'category': 'general', 'en': 'What is your name?', 'te': 'మీ పేరు ఏమిటి?'},
-    {'category': 'general', 'en': 'I do not understand', 'te': 'నాకు అర్థం కావడం లేదు'},
-    {'category': 'general', 'en': 'Please speak slowly', 'te': 'దయచేసి నెమ్మదిగా మాట్లాడండి'},
-    {'category': 'general', 'en': 'Can you help me?', 'te': 'మీరు నాకు సహాయం చేయగలరా?'},
-    {'category': 'general', 'en': 'Nice to meet you', 'te': 'మిమ్మల్ని కలవడం చాలా ఆనందంగా ఉంది'},
-    {'category': 'general', 'en': 'I need water', 'te': 'నాకు నీళ్ళు కావాలి'},
-    {'category': 'general', 'en': 'How much does this cost?', 'te': 'దీని ధర ఎంత?'},
-    {'category': 'general', 'en': 'I am hungry', 'te': 'నాకు ఆకలిగా ఉంది'},
-    {'category': 'general', 'en': 'Goodbye', 'te': 'వెళ్ళి వస్తాను'},
+    {
+        'category': 'general',
+        'en': 'Hello',
+        'te': 'నమస్కారం',
+        'hi': 'नमस्ते',
+        'ta': 'வணக்கம்',
+    },
+    {
+        'category': 'general',
+        'en': 'Good morning',
+        'te': 'శుభోదయం',
+        'hi': 'सुप्रभात',
+        'ta': 'காலை வணக்கம்',
+    },
+    {
+        'category': 'general',
+        'en': 'Good afternoon',
+        'te': 'శుభ మధ్యాహ్నం',
+        'hi': 'शुभ दोपहर',
+        'ta': 'மதிய வணக்கம்',
+    },
+    {
+        'category': 'general',
+        'en': 'Good evening',
+        'te': 'శుభ సాయంత్రం',
+        'hi': 'शुभ संध्या',
+        'ta': 'மாலை வணக்கம்',
+    },
+    {
+        'category': 'general',
+        'en': 'Good night',
+        'te': 'శుభ రాత్రి',
+        'hi': 'शुभ रात्रि',
+        'ta': 'இனிய இரவு',
+    },
+    {
+        'category': 'general',
+        'en': 'How are you?',
+        'te': 'మీరు ఎలా ఉన్నారు?',
+        'hi': 'आप कैसे हैं?',
+        'ta': 'நீங்கள் எப்படி இருக்கிறீர்கள்?',
+    },
+    {
+        'category': 'general',
+        'en': 'I am fine',
+        'te': 'నేను బాగున్నాను',
+        'hi': 'मैं ठीक हूँ',
+        'ta': 'நான் நலமாக இருக்கிறேன்',
+    },
+    {
+        'category': 'general',
+        'en': 'Thank you',
+        'te': 'ధన్యవాదాలు',
+        'hi': 'धन्यवाद',
+        'ta': 'நன்றி',
+    },
+    {
+        'category': 'general',
+        'en': 'Thank you very much',
+        'te': 'చాలా ధన్యవాదాలు',
+        'hi': 'बहुत-बहुत धन्यवाद',
+        'ta': 'மிக்க நன்றி',
+    },
+    {
+        'category': 'general',
+        'en': 'Please',
+        'te': 'దయచేసి',
+        'hi': 'कृपया',
+        'ta': 'தயவுசெய்து',
+    },
+    {
+        'category': 'general',
+        'en': 'Excuse me',
+        'te': 'క్షమించండి',
+        'hi': 'माफ़ कीजिए',
+        'ta': 'மன்னிக்கவும்',
+    },
+    {
+        'category': 'general',
+        'en': 'Yes',
+        'te': 'అవును',
+        'hi': 'हाँ',
+        'ta': 'ஆம்',
+    },
+    {
+        'category': 'general',
+        'en': 'No',
+        'te': 'కాదు',
+        'hi': 'नहीं',
+        'ta': 'இல்லை',
+    },
+    {
+        'category': 'general',
+        'en': 'What is your name?',
+        'te': 'మీ పేరు ఏమిటి?',
+        'hi': 'आपका नाम क्या है?',
+        'ta': 'உங்கள் பெயர் என்ன?',
+    },
+    {
+        'category': 'general',
+        'en': 'I do not understand',
+        'te': 'నాకు అర్థం కావడం లేదు',
+        'hi': 'मुझे समझ नहीं आ रहा है',
+        'ta': 'எனக்குப் புரியவில்லை',
+    },
+    {
+        'category': 'general',
+        'en': 'Please speak slowly',
+        'te': 'దయచేసి నెమ్మదిగా మాట్లాడండి',
+        'hi': 'कृपया धीरे बोलिए',
+        'ta': 'தயவுசெய்து மெதுவாகப் பேசுங்கள்',
+    },
+    {
+        'category': 'general',
+        'en': 'Can you help me?',
+        'te': 'మీరు నాకు సహాయం చేయగలరా?',
+        'hi': 'क्या आप मेरी मदद कर सकते हैं?',
+        'ta': 'நீங்கள் எனக்கு உதவ முடியுமா?',
+    },
+    {
+        'category': 'general',
+        'en': 'Nice to meet you',
+        'te': 'మిమ్మల్ని కలవడం చాలా ఆనందంగా ఉంది',
+        'hi': 'आपसे मिलकर खुशी हुई',
+        'ta': 'உங்களைச் சந்தித்ததில் மகிழ்ச்சி',
+    },
+    {
+        'category': 'general',
+        'en': 'Goodbye',
+        'te': 'వెళ్ళి వస్తాను',
+        'hi': 'अलविदा',
+        'ta': 'போய் வருகிறேன்',
+    },
 
     # Medical emergencies
-    {'category': 'medical', 'en': 'Help me', 'te': 'నాకు సహాయం చేయండి'},
-    {'category': 'medical', 'en': 'Call an ambulance', 'te': 'అంబులెన్స్‌కు కాల్ చేయండి'},
-    {'category': 'medical', 'en': 'I need a doctor', 'te': 'నాకు డాక్టర్ కావాలి'},
-    {'category': 'medical', 'en': 'Where is the nearest hospital?', 'te': 'దగ్గరలో ఉన్న ఆసుపత్రి ఎక్కడ ఉంది?'},
-    {'category': 'medical', 'en': 'I am not feeling well', 'te': 'నాకు ఆరోగ్యం బాగోలేదు'},
-    {'category': 'medical', 'en': 'It is a medical emergency', 'te': 'ఇది వైద్య అత్యవసర పరిస్థితి'},
-    {'category': 'medical', 'en': 'Please call the police', 'te': 'దయచేసి పోలీసులకు కాల్ చేయండి'},
+    {
+        'category': 'medical',
+        'en': 'Help me',
+        'te': 'నాకు సహాయం చేయండి',
+        'hi': 'मेरी मदद कीजिए',
+        'ta': 'எனக்கு உதவுங்கள்',
+    },
+    {
+        'category': 'medical',
+        'en': 'Call an ambulance',
+        'te': 'అంబులెన్స్‌కు కాల్ చేయండి',
+        'hi': 'एम्बुलेंस को कॉल कीजिए',
+        'ta': 'ஆம்புலன்ஸுக்கு அழைக்கவும்',
+    },
+    {
+        'category': 'medical',
+        'en': 'I need a doctor',
+        'te': 'నాకు డాక్టర్ కావాలి',
+        'hi': 'मुझे डॉक्टर की ज़रूरत है',
+        'ta': 'எனக்கு மருத்துவர் தேவை',
+    },
+    {
+        'category': 'medical',
+        'en': 'Where is the nearest hospital?',
+        'te': 'దగ్గరలో ఉన్న ఆసుపత్రి ఎక్కడ ఉంది?',
+        'hi': 'सबसे नज़दीकी अस्पताल कहाँ है?',
+        'ta': 'அருகிலுள்ள மருத்துவமனை எங்கே உள்ளது?',
+    },
+    {
+        'category': 'medical',
+        'en': 'Where is a medical shop?',
+        'te': 'మెడికల్ షాప్ ఎక్కడ ఉంది?',
+        'hi': 'दवाई की दुकान कहाँ है?',
+        'ta': 'மருந்தகம் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'medical',
+        'en': 'I am not feeling well',
+        'te': 'నాకు ఆరోగ్యం బాగోలేదు',
+        'hi': 'मेरी तबीयत ठीक नहीं है',
+        'ta': 'எனக்கு உடல்நிலை சரியில்லை',
+    },
+    {
+        'category': 'medical',
+        'en': 'It is a medical emergency',
+        'te': 'ఇది వైద్య అత్యవసర పరిస్థితి',
+        'hi': 'यह एक मेडिकल इमरजेंसी है',
+        'ta': 'இது மருத்துவ அவசரநிலை',
+    },
+    {
+        'category': 'medical',
+        'en': 'Please call the police',
+        'te': 'దయచేసి పోలీసులకు కాల్ చేయండి',
+        'hi': 'कृपया पुलिस को कॉल कीजिए',
+        'ta': 'தயவுசெய்து காவல்துறையை அழைக்கவும்',
+    },
 
     # Asking for directions
-    {'category': 'directions', 'en': 'Where is the restroom?', 'te': 'వాష్‌రూమ్ ఎక్కడ ఉంది?'},
-    {'category': 'directions', 'en': 'I am lost', 'te': 'నేను దారి తప్పిపోయాను'},
-    {'category': 'directions', 'en': 'How do I get to the city center?', 'te': 'నగర కేంద్రానికి ఎలా వెళ్ళాలి?'},
-    {'category': 'directions', 'en': 'Turn left', 'te': 'ఎడమవైపు తిరగండి'},
-    {'category': 'directions', 'en': 'Turn right', 'te': 'కుడివైపు తిరగండి'},
-    {'category': 'directions', 'en': 'Go straight', 'te': 'నేరుగా వెళ్ళండి'},
-    {'category': 'directions', 'en': 'Is it far from here?', 'te': 'ఇక్కడి నుండి అది దూరంగా ఉందా?'},
+    {
+        'category': 'directions',
+        'en': 'Where is the restroom?',
+        'te': 'వాష్‌రూమ్ ఎక్కడ ఉంది?',
+        'hi': 'वॉशरूम कहाँ है?',
+        'ta': 'கழிவறை எங்கே உள்ளது?',
+    },
+    {
+        'category': 'directions',
+        'en': 'I am lost',
+        'te': 'నేను దారి తప్పిపోయాను',
+        'hi': 'मैं रास्ता भटक गया हूँ',
+        'ta': 'நான் வழி தவறிவிட்டேன்',
+    },
+    {
+        'category': 'directions',
+        'en': 'How do I get to the city center?',
+        'te': 'నగర కేంద్రానికి ఎలా వెళ్ళాలి?',
+        'hi': 'शहर के केंद्र तक कैसे पहुँचें?',
+        'ta': 'நகர மையத்திற்கு எப்படிச் செல்வது?',
+    },
+    {
+        'category': 'directions',
+        'en': 'Where is the nearest ATM?',
+        'te': 'దగ్గరలో ఉన్న ఏటీఎం ఎక్కడ ఉంది?',
+        'hi': 'नज़दीकी एटीएम कहाँ है?',
+        'ta': 'அருகிலுள்ள ஏடிஎம் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'directions',
+        'en': 'Turn left',
+        'te': 'ఎడమవైపు తిరగండి',
+        'hi': 'बाएँ मुड़िए',
+        'ta': 'இடதுபுறம் திரும்புங்கள்',
+    },
+    {
+        'category': 'directions',
+        'en': 'Turn right',
+        'te': 'కుడివైపు తిరగండి',
+        'hi': 'दाएँ मुड़िए',
+        'ta': 'வலதுபுறம் திரும்புங்கள்',
+    },
+    {
+        'category': 'directions',
+        'en': 'Go straight',
+        'te': 'నేరుగా వెళ్ళండి',
+        'hi': 'सीधे जाइए',
+        'ta': 'நேராகச் செல்லுங்கள்',
+    },
+    {
+        'category': 'directions',
+        'en': 'Is it far from here?',
+        'te': 'ఇక్కడి నుండి అది దూరంగా ఉందా?',
+        'hi': 'क्या यह यहाँ से दूर है?',
+        'ta': 'இது இங்கிருந்து தூரமா?',
+    },
 
     # Railway stations
-    {'category': 'railway', 'en': 'Where is the railway station?', 'te': 'రైల్వే స్టేషన్ ఎక్కడ ఉంది?'},
-    {'category': 'railway', 'en': 'Where is the ticket counter?', 'te': 'టికెట్ కౌంటర్ ఎక్కడ ఉంది?'},
-    {'category': 'railway', 'en': 'Which platform is the train on?', 'te': 'రైలు ఏ ప్లాట్‌ఫారమ్‌పై వస్తుంది?'},
-    {'category': 'railway', 'en': 'When does the train arrive?', 'te': 'రైలు ఎప్పుడు వస్తుంది?'},
-    {'category': 'railway', 'en': 'When does the train depart?', 'te': 'రైలు ఎప్పుడు బయలుదేరుతుంది?'},
-    {'category': 'railway', 'en': 'One ticket to Hyderabad, please', 'te': 'హైదరాబాద్‌కు ఒక టికెట్ ఇవ్వండి'},
+    {
+        'category': 'railway',
+        'en': 'Where is the railway station?',
+        'te': 'రైల్వే స్టేషన్ ఎక్కడ ఉంది?',
+        'hi': 'रेलवे स्टेशन कहाँ है?',
+        'ta': 'ரயில் நிலையம் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'railway',
+        'en': 'Where is the ticket counter?',
+        'te': 'టికెట్ కౌంటర్ ఎక్కడ ఉంది?',
+        'hi': 'टिकट काउंटर कहाँ है?',
+        'ta': 'டிக்கெட் கவுண்டர் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'railway',
+        'en': 'Which platform is the train on?',
+        'te': 'రైలు ఏ ప్లాట్‌ఫారమ్‌పై వస్తుంది?',
+        'hi': 'ट्रेन किस प्लेटफॉर्म पर आएगी?',
+        'ta': 'ரயில் எந்த நடைமேடையில் வரும்?',
+    },
+    {
+        'category': 'railway',
+        'en': 'When does the train arrive?',
+        'te': 'రైలు ఎప్పుడు వస్తుంది?',
+        'hi': 'ट्रेन कब आएगी?',
+        'ta': 'ரயில் எப்போது வரும்?',
+    },
+    {
+        'category': 'railway',
+        'en': 'When does the train depart?',
+        'te': 'రైలు ఎప్పుడు బయలుదేరుతుంది?',
+        'hi': 'ट्रेन कब छूटेगी?',
+        'ta': 'ரயில் எப்போது புறப்படும்?',
+    },
+    {
+        'category': 'railway',
+        'en': 'One ticket to Hyderabad, please',
+        'te': 'హైదరాబాద్‌కు ఒక టికెట్ ఇవ్వండి',
+        'hi': 'कृपया हैदराबाद के लिए एक टिकट दीजिए',
+        'ta': 'தயவுசெய்து ஹைதராபாத்திற்கு ஒரு டிக்கெட் கொடுங்கள்',
+    },
 
     # Hotels
-    {'category': 'hotels', 'en': 'I have a room reservation', 'te': 'నాకు గది రిజర్వేషన్ ఉంది'},
-    {'category': 'hotels', 'en': 'Do you have any available rooms?', 'te': 'మీ దగ్గర ఖాళీ గదులు ఉన్నాయా?'},
-    {'category': 'hotels', 'en': 'What is the room price per night?', 'te': 'ఒక రాత్రికి గది ధర ఎంత?'},
-    {'category': 'hotels', 'en': 'Where is the dining hall?', 'te': 'భోజనశాల ఎక్కడ ఉంది?'},
-    {'category': 'hotels', 'en': 'Can I have the room key?', 'te': 'నాకు గది తాళం ఇవ్వగలరా?'},
-    {'category': 'hotels', 'en': 'What is the Wi-Fi password?', 'te': 'వై-ఫై పాస్‌వర్డ్ ఏమిటి?'},
+    {
+        'category': 'hotels',
+        'en': 'I have a room reservation',
+        'te': 'నాకు గది రిజర్వేషన్ ఉంది',
+        'hi': 'मेरे पास कमरे का रिज़र्वेशन है',
+        'ta': 'எனக்கு அறை முன்பதிவு உள்ளது',
+    },
+    {
+        'category': 'hotels',
+        'en': 'Do you have any available rooms?',
+        'te': 'మీ దగ్గర ఖాళీ గదులు ఉన్నాయా?',
+        'hi': 'क्या आपके पास कोई खाली कमरा है?',
+        'ta': 'உங்களிடம் காலி அறைகள் உள்ளதா?',
+    },
+    {
+        'category': 'hotels',
+        'en': 'What is the room price per night?',
+        'te': 'ఒక రాత్రికి గది ధర ఎంత?',
+        'hi': 'एक रात के लिए कमरे का किराया कितना है?',
+        'ta': 'ஒரு இரவுக்கு அறை வாடகை எவ்வளவு?',
+    },
+    {
+        'category': 'hotels',
+        'en': 'Where is the dining hall?',
+        'te': 'భోజనశాల ఎక్కడ ఉంది?',
+        'hi': 'डाइनिंग हॉल कहाँ है?',
+        'ta': 'உணவருந்தும் கூடம் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'hotels',
+        'en': 'Can I have the room key?',
+        'te': 'నాకు గది తాళం ఇవ్వగలరా?',
+        'hi': 'क्या मुझे कमरे की चाबी मिल सकती है?',
+        'ta': 'அறை சாவியைத் தர முடியுமா?',
+    },
+    {
+        'category': 'hotels',
+        'en': 'What is the Wi-Fi password?',
+        'te': 'వై-ఫై పాస్‌వర్డ్ ఏమిటి?',
+        'hi': 'वाई-फ़ाई का पासवर्ड क्या है?',
+        'ta': 'வை-ஃபை கடவுச்சொல் என்ன?',
+    },
 
     # Transportation
-    {'category': 'transportation', 'en': 'Where is the bus stand?', 'te': 'బస్ స్టాండ్ ఎక్కడ ఉంది?'},
-    {'category': 'transportation', 'en': 'Does this bus go to the airport?', 'te': 'ఈ బస్సు విమానాశ్రయానికి వెళ్తుందా?'},
-    {'category': 'transportation', 'en': 'How much is the auto fare?', 'te': 'ఆటో ఛార్జీ ఎంత?'},
-    {'category': 'transportation', 'en': 'Please stop here', 'te': 'దయచేసి ఇక్కడ ఆపండి'},
-    {'category': 'transportation', 'en': 'Take me to this address', 'te': 'నన్ను ఈ చిరునామాకు తీసుకెళ్ళండి'},
-    {'category': 'transportation', 'en': 'Where can I find a taxi?', 'te': 'నాకు టాక్సీ ఎక్కడ దొరుకుతుంది?'},
+    {
+        'category': 'transportation',
+        'en': 'Where is the bus stand?',
+        'te': 'బస్ స్టాండ్ ఎక్కడ ఉంది?',
+        'hi': 'बस स्टैंड कहाँ है?',
+        'ta': 'பேருந்து நிலையம் எங்கே உள்ளது?',
+    },
+    {
+        'category': 'transportation',
+        'en': 'Does this bus go to the airport?',
+        'te': 'ఈ బస్సు విమానాశ్రయానికి వెళ్తుందా?',
+        'hi': 'क्या यह बस एयरपोर्ट जाती है?',
+        'ta': 'இந்தப் பேருந்து விமான நிலையத்திற்குச் செல்லுமா?',
+    },
+    {
+        'category': 'transportation',
+        'en': 'How much is the auto fare?',
+        'te': 'ఆటో ఛార్జీ ఎంత?',
+        'hi': 'ऑटो का किराया कितना है?',
+        'ta': 'ஆட்டோ கட்டணம் எவ்வளவு?',
+    },
+    {
+        'category': 'transportation',
+        'en': 'Please stop here',
+        'te': 'దయచేసి ఇక్కడ ఆపండి',
+        'hi': 'कृपया यहाँ रोकिए',
+        'ta': 'தயவுசெய்து இங்கே நிறுத்துங்கள்',
+    },
+    {
+        'category': 'transportation',
+        'en': 'Take me to this address',
+        'te': 'నన్ను ఈ చిరునామాకు తీసుకెళ్ళండి',
+        'hi': 'मुझे इस पते पर ले चलिए',
+        'ta': 'என்னை இந்த முகவரிக்கு அழைத்துச் செல்லுங்கள்',
+    },
+    {
+        'category': 'transportation',
+        'en': 'Where can I find a taxi?',
+        'te': 'నాకు టాక్సీ ఎక్కడ దొరుకుతుంది?',
+        'hi': 'मुझे टैक्सी कहाँ मिल सकती है?',
+        'ta': 'எனக்கு டாக்ஸி எங்கே கிடைக்கும்?',
+    },
+
+    # Food & shopping
+    {
+        'category': 'food_shopping',
+        'en': 'I need water',
+        'te': 'నాకు నీళ్ళు కావాలి',
+        'hi': 'मुझे पानी चाहिए',
+        'ta': 'எனக்குத் தண்ணீர் வேண்டும்',
+    },
+    {
+        'category': 'food_shopping',
+        'en': 'I am hungry',
+        'te': 'నాకు ఆకలిగా ఉంది',
+        'hi': 'मुझे भूख लगी है',
+        'ta': 'எனக்குப் பசிக்கிறது',
+    },
+    {
+        'category': 'food_shopping',
+        'en': 'Do you have vegetarian food?',
+        'te': 'మీ దగ్గర శాకాహార భోజనం ఉందా?',
+        'hi': 'क्या आपके पास शाकाहारी खाना है?',
+        'ta': 'உங்களிடம் சைவ உணவு உள்ளதா?',
+    },
+    {
+        'category': 'food_shopping',
+        'en': 'Make it less spicy, please',
+        'te': 'దయచేసి కారం తక్కువగా చేయండి',
+        'hi': 'कृपया कम तीखा बनाइए',
+        'ta': 'தயவுசெய்து காரம் குறைவாகச் செய்யுங்கள்',
+    },
+    {
+        'category': 'food_shopping',
+        'en': 'Please bring the bill',
+        'te': 'దయచేసి బిల్లు తీసుకురండి',
+        'hi': 'कृपया बिल ले आइए',
+        'ta': 'தயவுசெய்து பில் கொண்டு வாருங்கள்',
+    },
+    {
+        'category': 'food_shopping',
+        'en': 'How much does this cost?',
+        'te': 'దీని ధర ఎంత?',
+        'hi': 'इसकी कीमत कितनी है?',
+        'ta': 'இதன் விலை என்ன?',
+    },
 ]
 
-# Common aliases that normalize to an existing entry without duplicating emergency cards.
-EXTRA_ALIASES = {
-    ('en', 'te'): {
-        'hi': 'నమస్కారం',
-        'sorry': 'క్షమించండి',
-        'thanks': 'ధన్యవాదాలు',
-        'where is the washroom': 'వాష్‌రూమ్ ఎక్కడ ఉంది?',
-        'what is the wifi password': 'వై-ఫై పాస్‌వర్డ్ ఏమిటి?',
-        'i am not well': 'నాకు ఆరోగ్యం బాగోలేదు',
+# Maps common aliases in a source language to the canonical English phrase key
+# so every alias resolves uniformly across all target languages.
+LANGUAGE_ALIASES = {
+    'en': {
+        'hi': 'Hello',
+        'sorry': 'Excuse me',
+        'thanks': 'Thank you',
+        'where is the washroom': 'Where is the restroom?',
+        'where is the pharmacy': 'Where is a medical shop?',
+        'what is the wifi password': 'What is the Wi-Fi password?',
+        'i am not well': 'I am not feeling well',
+        'water please': 'I need water',
+        'bill please': 'Please bring the bill',
     },
-    ('te', 'en'): {
+    'te': {
         'హలో': 'Hello',
-        'సారీ': 'Sorry',
+        'సారీ': 'Excuse me',
+        'థాంక్స్': 'Thank you',
+    },
+    'hi': {
+        'हेलो': 'Hello',
+        'सॉरी': 'Excuse me',
+        'शुक्रिया': 'Thank you',
+        'माफ कीजिए': 'Excuse me',
+        'वाइफाई पासवर्ड क्या है': 'What is the Wi-Fi password?',
+    },
+    'ta': {
+        'ஹலோ': 'Hello',
+        'சாரி': 'Excuse me',
+        'ரொம்ப நன்றி': 'Thank you very much',
     },
 }
 
@@ -114,6 +496,7 @@ class TranslationResult:
     success: bool
     translated_text: str = ''
     error_message: str = ''
+    suggestions: list[str] = field(default_factory=list)
 
 
 def normalize_phrase(text: str) -> str:
@@ -123,21 +506,33 @@ def normalize_phrase(text: str) -> str:
 
 
 def _build_phrasebook():
-    """Build normalized directional dictionaries for all configured language pairs."""
+    """Build normalized directional dictionaries for every supported language pair."""
+    lang_codes = list(SUPPORTED_LANGUAGES.keys())
     phrasebook = {
-        ('en', 'te'): {},
-        ('te', 'en'): {},
+        (src, tgt): {}
+        for src in lang_codes
+        for tgt in lang_codes
+        if src != tgt
     }
 
+    entries_by_en = {}
     for entry in PHRASE_ENTRIES:
-        en_norm = normalize_phrase(entry['en'])
-        te_norm = normalize_phrase(entry['te'])
-        phrasebook[('en', 'te')].setdefault(en_norm, entry['te'])
-        phrasebook[('te', 'en')].setdefault(te_norm, entry['en'])
+        entries_by_en[normalize_phrase(entry['en'])] = entry
+        for src in lang_codes:
+            src_norm = normalize_phrase(entry[src])
+            for tgt in lang_codes:
+                if src != tgt:
+                    phrasebook[(src, tgt)].setdefault(src_norm, entry[tgt])
 
-    for pair, aliases in EXTRA_ALIASES.items():
-        for src_text, tgt_text in aliases.items():
-            phrasebook[pair].setdefault(normalize_phrase(src_text), tgt_text)
+    for src, aliases in LANGUAGE_ALIASES.items():
+        for alias_text, canonical_en in aliases.items():
+            entry = entries_by_en.get(normalize_phrase(canonical_en))
+            if not entry:
+                continue
+            alias_norm = normalize_phrase(alias_text)
+            for tgt in lang_codes:
+                if src != tgt:
+                    phrasebook[(src, tgt)].setdefault(alias_norm, entry[tgt])
 
     return phrasebook
 
@@ -145,11 +540,30 @@ def _build_phrasebook():
 PHRASEBOOK = _build_phrasebook()
 
 
+def suggest_phrases(text: str, source_lang: str, limit: int = 3) -> list[str]:
+    """Suggest up to `limit` supported phrases sharing keywords with `text`."""
+    tokens = [tok for tok in normalize_phrase(text).split(' ') if len(tok) >= 3]
+    if not tokens:
+        return []
+
+    scored = []
+    for entry in PHRASE_ENTRIES:
+        candidate = entry.get(source_lang, '')
+        candidate_norm = normalize_phrase(candidate)
+        hits = sum(1 for tok in tokens if tok in candidate_norm)
+        if hits > 0:
+            scored.append((hits, candidate))
+
+    scored.sort(key=lambda item: (-item[0], len(item[1])))
+    return [phrase for _, phrase in scored[:limit]]
+
+
 def translate_phrase(text: str, source_lang: str, target_lang: str) -> TranslationResult:
     """
     Translate a supported phrase using the offline phrasebook.
 
-    Returns an honest error message if the language pair or phrase is unsupported.
+    Returns an honest error message (and keyword suggestions if available)
+    when the phrase is not in the phrasebook.
     """
     if not text or not text.strip():
         return TranslationResult(
@@ -179,12 +593,14 @@ def translate_phrase(text: str, source_lang: str, target_lang: str) -> Translati
     normalized = normalize_phrase(text)
     translated = pair_dict.get(normalized)
     if not translated:
+        suggestions = suggest_phrases(text, source_lang)
         return TranslationResult(
             success=False,
             error_message=(
-                'Phrase not found in the offline Telugu-English phrasebook. '
+                'Phrase not found in the offline phrasebook. '
                 'Arbitrary sentences are not translated without an external engine.'
             ),
+            suggestions=suggestions,
         )
 
     return TranslationResult(success=True, translated_text=translated)

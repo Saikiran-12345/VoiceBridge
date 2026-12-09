@@ -9,13 +9,22 @@
 
         <div class="page-header">
             <div>
-                <h1>Emergency &amp; Travel Phrases</h1>
-                <p class="muted-text">Essential Telugu &harr; English phrases with instant voice playback.</p>
+                <h1>Emergency &amp; Everyday Phrases</h1>
+                <p class="muted-text">Instant Telugu, Hindi, Tamil, and English phrases with voice playback.</p>
             </div>
             <button type="button" class="btn btn-secondary js-stop-speak-btn">Stop Audio</button>
         </div>
 
         <div id="speech-feedback" class="feedback-message" role="status" aria-live="polite" hidden></div>
+
+        <search class="emergency-search-bar">
+            <label for="emergency-search" class="visually-hidden">Search emergency phrases</label>
+            <input
+                type="search"
+                id="emergency-search"
+                placeholder="Search any phrase in English, Telugu, Hindi, or Tamil (e.g. hospital, train, water)..."
+            >
+        </search>
 
         <div class="category-tabs" role="tablist" aria-label="Phrase categories">
             <button type="button" class="btn btn-sm btn-primary js-category-tab" data-category="all" aria-pressed="true">All</button>
@@ -26,13 +35,18 @@
             {% endfor %}
         </div>
 
+        <p id="emergency-empty-search" class="card empty-state" hidden>No matching phrases found for your search.</p>
+
         <div class="emergency-sections">
             {% for cat in categories %}
             <section class="emergency-category" data-category-section="{{ cat.key }}">
                 <h2>{{ cat.label }}</h2>
                 <div class="emergency-grid">
                     {% for phrase in cat.phrases %}
-                    <article class="card phrase-card">
+                    <article
+                        class="card phrase-card js-emergency-card"
+                        data-search-text="{{ phrase.en|lower }} {{ phrase.te|lower }} {{ phrase.hi|lower }} {{ phrase.ta|lower }}"
+                    >
                         <div class="phrase-row">
                             <div>
                                 <span class="phrase-lang-tag">English</span>
@@ -60,6 +74,36 @@
                                 data-lang="te"
                             >
                                 Play TE
+                            </button>
+                        </div>
+
+                        <div class="phrase-row phrase-row-target">
+                            <div>
+                                <span class="phrase-lang-tag">Hindi</span>
+                                <p class="phrase-text">{{ phrase.hi }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-accent js-speak-btn"
+                                data-text="{{ phrase.hi }}"
+                                data-lang="hi"
+                            >
+                                Play HI
+                            </button>
+                        </div>
+
+                        <div class="phrase-row phrase-row-target">
+                            <div>
+                                <span class="phrase-lang-tag">Tamil</span>
+                                <p class="phrase-text">{{ phrase.ta }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-accent js-speak-btn"
+                                data-text="{{ phrase.ta }}"
+                                data-lang="ta"
+                            >
+                                Play TA
                             </button>
                         </div>
                     </article>

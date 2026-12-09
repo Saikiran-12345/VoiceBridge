@@ -6,11 +6,11 @@
 <section id="home" class="hero-section">
     <div class="container hero-grid">
         <div class="hero-copy">
-            <span class="badge">Telugu &harr; English Voice MVP</span>
+            <span class="badge">Telugu &middot; Hindi &middot; Tamil &middot; English</span>
             <h1>Breaking Language Barriers Through Voice</h1>
             <p class="hero-subtitle">
-                Speak naturally in Telugu or English and bridge everyday conversations with speech recognition,
-                offline phrasebook translation, and voice playback.
+                Speak naturally in Telugu, Hindi, Tamil, or English and bridge everyday conversations with speech
+                recognition, offline phrasebook translation, and voice playback.
             </p>
             <div class="hero-actions">
                 <a href="{% url 'translator:translator' %}" class="btn btn-primary">Start Translating</a>
@@ -24,14 +24,14 @@
                 <span>Two-Person Conversation Preview</span>
             </div>
             <div class="bubble bubble-a">
-                <span class="bubble-label">Person A &middot; Telugu</span>
+                <span class="bubble-label">Person A &middot; Telugu &rarr; Hindi</span>
                 <p class="bubble-source">నమస్కారం</p>
-                <p class="bubble-target">Hello</p>
+                <p class="bubble-target">नमस्ते</p>
             </div>
             <div class="bubble bubble-b">
-                <span class="bubble-label">Person B &middot; English</span>
-                <p class="bubble-source">How are you?</p>
-                <p class="bubble-target">మీరు ఎలా ఉన్నారు?</p>
+                <span class="bubble-label">Person B &middot; Tamil &rarr; English</span>
+                <p class="bubble-source">நீங்கள் எப்படி இருக்கிறீர்கள்?</p>
+                <p class="bubble-target">How are you?</p>
             </div>
         </div>
     </div>
@@ -43,15 +43,15 @@
             <h2>About VoiceBridge</h2>
             <p>
                 VoiceBridge is built to make face-to-face communication easier when two people speak different languages.
-                Person A speaks in Telugu, sees and hears the English translation, and Person B can reply in English
-                right back into Telugu.
+                Whether at a hospital, railway station, hotel, or market, Person A can speak in Telugu, Hindi, Tamil,
+                or English and Person B can reply in their own language.
             </p>
         </div>
         <div class="about-card card">
-            <h3>Built for Growth</h3>
+            <h3>Practical Everyday Support</h3>
             <p>
-                The initial release focuses on reliable Telugu &harr; English phrasebook translation using browser
-                speech APIs and Django SQLite storage, structured cleanly to add Hindi and other Indian languages next.
+                Powered by a shared multi-language phrasebook across all 12 language pairs, browser speech APIs,
+                quick-tap phrase suggestions, and Django SQLite conversation history.
             </p>
         </div>
     </div>
@@ -61,7 +61,7 @@
     <div class="container">
         <div class="section-heading">
             <h2>Core Capabilities</h2>
-            <p>Focused tools for real conversations without unnecessary complexity.</p>
+            <p>Focused tools for real conversations across Indian languages and English.</p>
         </div>
 
         <div class="features-grid">
@@ -73,20 +73,20 @@
 
             <article class="card feature-card">
                 <div class="feature-icon feature-icon-purple" aria-hidden="true">TR</div>
-                <h3>Offline Phrasebook</h3>
-                <p>Translates common Telugu &harr; English phrases locally and clearly reports unsupported phrases.</p>
+                <h3>4-Language Phrasebook</h3>
+                <p>Translates common Telugu, Hindi, Tamil, and English phrases locally and suggests close matches.</p>
             </article>
 
             <article class="card feature-card">
                 <div class="feature-icon feature-icon-blue" aria-hidden="true">TTS</div>
                 <h3>Voice Playback</h3>
-                <p>Reads translations aloud with the SpeechSynthesis API and includes play and stop controls.</p>
+                <p>Reads translations aloud with the SpeechSynthesis API, play/stop controls, and optional auto-speak.</p>
             </article>
 
             <article class="card feature-card">
                 <div class="feature-icon feature-icon-purple" aria-hidden="true">SOS</div>
                 <h3>Two-Person &amp; Emergency</h3>
-                <p>Alternates speaker turns in conversation mode, saves history to SQLite, and offers quick emergency phrases.</p>
+                <p>Alternates speaker turns, saves SQLite history, and provides searchable travel and medical phrases.</p>
             </article>
         </div>
     </div>

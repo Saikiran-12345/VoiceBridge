@@ -810,6 +810,129 @@ textarea[readonly] {
     font-weight: 600;
 }
 
+.visually-hidden {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+}
+
+.toggle-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    min-height: 44px;
+}
+
+.toggle-inline input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--blue-600);
+}
+
+.suggestion-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.suggestion-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.quick-phrases-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.quick-phrases-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.quick-phrases-header h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.25rem;
+}
+
+.quick-search-wrap {
+    width: 100%;
+    max-width: 340px;
+}
+
+.quick-category-tabs {
+    margin-block: 0;
+}
+
+.quick-phrases-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+    .quick-phrases-list {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .quick-phrases-list {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.phrase-chip-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    text-align: left;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.phrase-chip-card:hover {
+    background-color: var(--blue-50);
+    border-color: #93c5fd;
+}
+
+.phrase-chip-main {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.phrase-chip-sub {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.emergency-search-bar {
+    display: block;
+    margin-top: 1.25rem;
+}
+
 /* Footer */
 .site-footer {
     background-color: var(--bg-surface);
