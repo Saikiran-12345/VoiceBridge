@@ -1,5 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
+    initSpeechButtons();
+    initConfirmForms();
+    initEmergencyFilters();
     initTranslatorPage();
 });
 
@@ -30,12 +33,121 @@ function getCsrfToken(container) {
     return input ? input.value : '';
 }
 
+function speakWithBrowser(text, langCode, languages, onStatus) {
+    if (!('speechSynthesis' in window)) {
+        if (onStatus) onStatus('Text-to-Speech is not supported in this browser.', true);
+        return;
+    }
+
+    const cleanText = text.trim();
+    if (!cleanText) {
+        if (onStatus) onStatus('No translated text available to play.', true);
+        return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const speechCode = languages[langCode]?.speech_code || langCode;
+    utterance.lang = speechCode;
+
+    const voices = window.speechSynthesis.getVoices();
+    const matchingVoice =
+        voices.find((voice) => voice.lang.toLowerCase() === speechCode.toLowerCase()) ||
+        voices.find((voice) => voice.lang.toLowerCase().startsWith(langCode.toLowerCase()));
+
+    if (matchingVoice) {
+        utterance.voice = matchingVoice;
+    } else if (voices.length > 0 && onStatus) {
+        onStatus(
+            `No dedicated ${languages[langCode]?.name || langCode} voice was found in your browser. Attempting default speech playback.`,
+            true
+        );
+    }
+
+    utterance.onerror = () => {
+        if (onStatus) onStatus('Audio playback failed for this language in your browser.', true);
+    };
+
+    window.speechSynthesis.speak(utterance);
+}
+
+function initSpeechButtons() {
+    const languages = getLanguageMetadata();
+    const speechFeedback = document.getElementById('speech-feedback');
+
+    if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    function showSpeechStatus(msg, isError) {
+        if (!speechFeedback) return;
+        speechFeedback.textContent = msg;
+        speechFeedback.className = `feedback-message ${isError ? 'feedback-error' : 'feedback-success'}`;
+        speechFeedback.hidden = false;
+    }
+
+    document.addEventListener('click', (event) => {
+        const speakBtn = event.target.closest('.js-speak-btn');
+        if (speakBtn) {
+            if (speechFeedback) speechFeedback.hidden = true;
+            const text = speakBtn.dataset.text || '';
+            const lang = speakBtn.dataset.lang || 'en';
+            speakWithBrowser(text, lang, languages, showSpeechStatus);
+            return;
+        }
+
+        const stopBtn = event.target.closest('.js-stop-speak-btn');
+        if (stopBtn && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+    });
+}
+
+function initConfirmForms() {
+    document.querySelectorAll('form[data-confirm]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            const promptText = form.dataset.confirm || 'Are you sure?';
+            if (!window.confirm(promptText)) {
+                event.preventDefault();
+            }
+        });
+    });
+}
+
+function initEmergencyFilters() {
+    const tabs = document.querySelectorAll('.js-category-tab');
+    const sections = document.querySelectorAll('[data-category-section]');
+    if (!tabs.length || !sections.length) return;
+
+    tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+            const selected = tab.dataset.category;
+            tabs.forEach((btn) => {
+                const isActive = btn === tab;
+                btn.setAttribute('aria-pressed', String(isActive));
+                btn.classList.toggle('btn-primary', isActive);
+                btn.classList.toggle('btn-secondary', !isActive);
+            });
+
+            sections.forEach((section) => {
+                section.hidden = selected !== 'all' && section.dataset.categorySection !== selected;
+            });
+        });
+    });
+}
+
 function initTranslatorPage() {
     const app = document.getElementById('translator-app');
     if (!app) return;
 
     const translateUrl = app.dataset.translateUrl;
     const languages = getLanguageMetadata();
+
+    const modeSingleBtn = document.getElementById('mode-single-btn');
+    const modeConvBtn = document.getElementById('mode-conversation-btn');
+    const speakerBanner = document.getElementById('speaker-banner');
+    const activeSpeakerLabel = document.getElementById('active-speaker-label');
+    const switchSpeakerBtn = document.getElementById('switch-speaker-btn');
 
     const sourceLangEl = document.getElementById('source-lang');
     const targetLangEl = document.getElementById('target-lang');
@@ -52,9 +164,17 @@ function initTranslatorPage() {
     const clearBtn = document.getElementById('clear-conversation-btn');
     const feedbackEl = document.getElementById('translation-feedback');
 
+    const feedEl = document.getElementById('conversation-feed');
+    const emptyStateEl = document.getElementById('conversation-empty');
+    const countEl = document.getElementById('conversation-count');
+
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isRecording = false;
+    let isConversationMode = false;
+    let activeSpeaker = 'A';
+    let messageCount = 0;
+    let lastTranslatedLang = targetLangEl.value;
 
     function showWarning(message) {
         browserWarning.textContent = message;
@@ -80,6 +200,31 @@ function initTranslatorPage() {
         statusPill.classList.toggle('is-recording', active);
     }
 
+    function updateSpeakerUI() {
+        if (!isConversationMode) {
+            speakerBanner.hidden = true;
+            return;
+        }
+        speakerBanner.hidden = false;
+        const srcName = languages[sourceLangEl.value]?.name || sourceLangEl.value;
+        const tgtName = languages[targetLangEl.value]?.name || targetLangEl.value;
+        activeSpeakerLabel.textContent = `Active Speaker: Person ${activeSpeaker} (${srcName} → ${tgtName})`;
+    }
+
+    function setMode(conversationEnabled) {
+        isConversationMode = conversationEnabled;
+        modeSingleBtn.setAttribute('aria-pressed', String(!conversationEnabled));
+        modeConvBtn.setAttribute('aria-pressed', String(conversationEnabled));
+        modeSingleBtn.classList.toggle('btn-primary', !conversationEnabled);
+        modeSingleBtn.classList.toggle('btn-secondary', conversationEnabled);
+        modeConvBtn.classList.toggle('btn-primary', conversationEnabled);
+        modeConvBtn.classList.toggle('btn-secondary', !conversationEnabled);
+        updateSpeakerUI();
+    }
+
+    modeSingleBtn.addEventListener('click', () => setMode(false));
+    modeConvBtn.addEventListener('click', () => setMode(true));
+
     if (!SpeechRecognition) {
         startRecordBtn.disabled = true;
         stopRecordBtn.disabled = true;
@@ -92,24 +237,36 @@ function initTranslatorPage() {
     if (!('speechSynthesis' in window)) {
         playVoiceBtn.disabled = true;
         stopVoiceBtn.disabled = true;
-    } else if (window.speechSynthesis.onvoiceschanged !== undefined) {
-        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
     }
 
     function swapLanguages() {
         const prevSource = sourceLangEl.value;
         sourceLangEl.value = targetLangEl.value;
         targetLangEl.value = prevSource;
-        clearFeedback();
+        updateSpeakerUI();
     }
 
-    swapBtn.addEventListener('click', swapLanguages);
+    function switchSpeakerTurn() {
+        activeSpeaker = activeSpeaker === 'A' ? 'B' : 'A';
+        swapLanguages();
+    }
+
+    swapBtn.addEventListener('click', () => {
+        swapLanguages();
+        clearFeedback();
+    });
+
+    switchSpeakerBtn.addEventListener('click', () => {
+        switchSpeakerTurn();
+        clearFeedback();
+    });
 
     sourceLangEl.addEventListener('change', () => {
         if (sourceLangEl.value === targetLangEl.value) {
             const other = Object.keys(languages).find((code) => code !== sourceLangEl.value);
             if (other) targetLangEl.value = other;
         }
+        updateSpeakerUI();
     });
 
     targetLangEl.addEventListener('change', () => {
@@ -117,7 +274,54 @@ function initTranslatorPage() {
             const other = Object.keys(languages).find((code) => code !== targetLangEl.value);
             if (other) sourceLangEl.value = other;
         }
+        updateSpeakerUI();
     });
+
+    function appendConversationBubble(data, speakerUsed) {
+        if (emptyStateEl) {
+            emptyStateEl.hidden = true;
+        }
+
+        messageCount += 1;
+        countEl.textContent = `${messageCount} ${messageCount === 1 ? 'message' : 'messages'}`;
+
+        const bubble = document.createElement('article');
+        const isPersonB = isConversationMode && speakerUsed === 'B';
+        bubble.className = `bubble ${isPersonB ? 'bubble-b' : 'bubble-a'}`;
+
+        const srcName = languages[data.source_lang]?.name || data.source_lang;
+        const tgtName = languages[data.target_lang]?.name || data.target_lang;
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'bubble-header';
+
+        const label = document.createElement('span');
+        label.className = 'bubble-label';
+        label.textContent = `${data.speaker} · ${srcName} → ${tgtName}`;
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'btn btn-sm btn-secondary js-speak-btn';
+        playBtn.dataset.text = data.translated_text;
+        playBtn.dataset.lang = data.target_lang;
+        playBtn.textContent = 'Play';
+
+        headerRow.appendChild(label);
+        headerRow.appendChild(playBtn);
+
+        const srcPara = document.createElement('p');
+        srcPara.className = 'bubble-source';
+        srcPara.textContent = data.source_text;
+
+        const tgtPara = document.createElement('p');
+        tgtPara.className = 'bubble-target';
+        tgtPara.textContent = data.translated_text;
+
+        bubble.appendChild(headerRow);
+        bubble.appendChild(srcPara);
+        bubble.appendChild(tgtPara);
+        feedEl.appendChild(bubble);
+    }
 
     async function requestTranslation(text) {
         const trimmed = text.trim();
@@ -128,6 +332,9 @@ function initTranslatorPage() {
 
         clearFeedback();
         translateBtn.disabled = true;
+
+        const speakerUsed = activeSpeaker;
+        const speakerLabel = isConversationMode ? `Person ${speakerUsed}` : 'Single Mode';
 
         try {
             const response = await fetch(translateUrl, {
@@ -140,6 +347,7 @@ function initTranslatorPage() {
                     text: trimmed,
                     source_lang: sourceLangEl.value,
                     target_lang: targetLangEl.value,
+                    speaker: speakerLabel,
                 }),
             });
 
@@ -151,7 +359,17 @@ function initTranslatorPage() {
             }
 
             translatedTextEl.value = data.translated_text;
-            showFeedback('Phrase translated from local Telugu-English phrasebook.');
+            lastTranslatedLang = data.target_lang;
+            appendConversationBubble(data, speakerUsed);
+
+            if (isConversationMode) {
+                switchSpeakerTurn();
+                showFeedback(
+                    `Translated for Person ${speakerUsed} and saved to history. Ready for Person ${activeSpeaker} to reply.`
+                );
+            } else {
+                showFeedback('Phrase translated and saved to history.');
+            }
             return data;
         } catch {
             showFeedback('Unable to reach the Django translation server.', true);
@@ -159,44 +377,6 @@ function initTranslatorPage() {
         } finally {
             translateBtn.disabled = false;
         }
-    }
-
-    function speakText(text, langCode) {
-        if (!('speechSynthesis' in window)) {
-            showFeedback('Text-to-Speech is not supported in this browser.', true);
-            return;
-        }
-
-        const cleanText = text.trim();
-        if (!cleanText) {
-            showFeedback('Translate a phrase first before playing audio.', true);
-            return;
-        }
-
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(cleanText);
-        const speechCode = languages[langCode]?.speech_code || langCode;
-        utterance.lang = speechCode;
-
-        const voices = window.speechSynthesis.getVoices();
-        const matchingVoice =
-            voices.find((voice) => voice.lang.toLowerCase() === speechCode.toLowerCase()) ||
-            voices.find((voice) => voice.lang.toLowerCase().startsWith(langCode.toLowerCase()));
-
-        if (matchingVoice) {
-            utterance.voice = matchingVoice;
-        } else if (voices.length > 0) {
-            showFeedback(
-                `No dedicated ${languages[langCode]?.name || langCode} voice was found in your browser. Attempting default speech playback.`,
-                true
-            );
-        }
-
-        utterance.onerror = () => {
-            showFeedback('Audio playback failed for this language in your browser.', true);
-        };
-
-        window.speechSynthesis.speak(utterance);
     }
 
     async function startRecording() {
@@ -276,7 +456,7 @@ function initTranslatorPage() {
     });
 
     playVoiceBtn.addEventListener('click', () => {
-        speakText(translatedTextEl.value, targetLangEl.value);
+        speakWithBrowser(translatedTextEl.value, lastTranslatedLang || targetLangEl.value, languages, showFeedback);
     });
 
     stopVoiceBtn.addEventListener('click', () => {
@@ -292,5 +472,14 @@ function initTranslatorPage() {
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
         }
+        feedEl.querySelectorAll('.bubble').forEach((node) => node.remove());
+        if (emptyStateEl) {
+            emptyStateEl.hidden = false;
+        }
+        messageCount = 0;
+        countEl.textContent = '0 messages';
+        activeSpeaker = 'A';
+        lastTranslatedLang = targetLangEl.value;
+        updateSpeakerUI();
     });
 }

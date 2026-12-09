@@ -5,14 +5,68 @@
 {% block content %}
 <section class="section">
     <div class="container">
+        {{ languages|json_script:"languages-data" }}
+
         <div class="page-header">
             <div>
-                <h1>Emergency Phrases</h1>
-                <p class="muted-text">Quick Telugu &harr; English phrases with audio playback.</p>
+                <h1>Emergency &amp; Travel Phrases</h1>
+                <p class="muted-text">Essential Telugu &harr; English phrases with instant voice playback.</p>
             </div>
+            <button type="button" class="btn btn-secondary js-stop-speak-btn">Stop Audio</button>
         </div>
-        <div class="card">
-            <p class="empty-state">Emergency phrase categories will be completed in Stage 4.</p>
+
+        <div id="speech-feedback" class="feedback-message" role="status" aria-live="polite" hidden></div>
+
+        <div class="category-tabs" role="tablist" aria-label="Phrase categories">
+            <button type="button" class="btn btn-sm btn-primary js-category-tab" data-category="all" aria-pressed="true">All</button>
+            {% for cat in categories %}
+            <button type="button" class="btn btn-sm btn-secondary js-category-tab" data-category="{{ cat.key }}" aria-pressed="false">
+                {{ cat.label }}
+            </button>
+            {% endfor %}
+        </div>
+
+        <div class="emergency-sections">
+            {% for cat in categories %}
+            <section class="emergency-category" data-category-section="{{ cat.key }}">
+                <h2>{{ cat.label }}</h2>
+                <div class="emergency-grid">
+                    {% for phrase in cat.phrases %}
+                    <article class="card phrase-card">
+                        <div class="phrase-row">
+                            <div>
+                                <span class="phrase-lang-tag">English</span>
+                                <p class="phrase-text">{{ phrase.en }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-secondary js-speak-btn"
+                                data-text="{{ phrase.en }}"
+                                data-lang="en"
+                            >
+                                Play EN
+                            </button>
+                        </div>
+
+                        <div class="phrase-row phrase-row-target">
+                            <div>
+                                <span class="phrase-lang-tag">Telugu</span>
+                                <p class="phrase-text">{{ phrase.te }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-accent js-speak-btn"
+                                data-text="{{ phrase.te }}"
+                                data-lang="te"
+                            >
+                                Play TE
+                            </button>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endfor %}
         </div>
     </div>
 </section>

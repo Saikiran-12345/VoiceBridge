@@ -5,15 +5,63 @@
 {% block content %}
 <section class="section">
     <div class="container">
+        {{ languages|json_script:"languages-data" }}
+
         <div class="page-header">
             <div>
                 <h1>Conversation History</h1>
                 <p class="muted-text">Saved translations stored locally in SQLite.</p>
             </div>
+            {% if entries %}
+            <form method="post" action="{% url 'translator:clear_history' %}" data-confirm="Are you sure you want to delete all saved conversation history?">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Clear All History</button>
+            </form>
+            {% endif %}
         </div>
+
+        <div id="speech-feedback" class="feedback-message" role="status" aria-live="polite" hidden></div>
+
+        {% if entries %}
+        <div class="history-list">
+            {% for entry in entries %}
+            <article class="card history-card">
+                <div class="history-meta">
+                    <span class="badge-lang">{{ entry.source_name }} &rarr; {{ entry.target_name }}</span>
+                    <span class="badge-speaker">{{ entry.speaker_label }}</span>
+                    <time class="muted-text" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'M d, Y · h:i A' }}</time>
+                </div>
+
+                <div class="history-texts">
+                    <p class="history-original"><strong>Original:</strong> {{ entry.original_text }}</p>
+                    <p class="history-translated"><strong>Translated:</strong> {{ entry.translated_text }}</p>
+                </div>
+
+                <div class="history-actions">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-accent js-speak-btn"
+                        data-text="{{ entry.translated_text }}"
+                        data-lang="{{ entry.target_language }}"
+                    >
+                        Play Translation
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary js-stop-speak-btn">Stop</button>
+                    <form method="post" action="{% url 'translator:delete_history_entry' entry.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-secondary">Delete</button>
+                    </form>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
         <div class="card">
-            <p class="empty-state">History management will be completed in Stage 4.</p>
+            <p class="empty-state">
+                No translations saved yet. <a href="{% url 'translator:translator' %}" class="text-link">Start translating</a> to save entries here.
+            </p>
         </div>
+        {% endif %}
     </div>
 </section>
 {% endblock %}
