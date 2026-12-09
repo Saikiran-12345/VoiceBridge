@@ -6,4 +6,7 @@ app_name = 'translator'
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('translator/', views.translator_view, name='translator'),
+    path('history/', views.history_view, name='history'),
+    path('emergency/', views.emergency_view, name='emergency'),
 ]

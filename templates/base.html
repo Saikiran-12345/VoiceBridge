@@ -4,10 +4,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}VoiceBridge{% endblock %}</title>
+    <title>{% block title %}VoiceBridge – Breaking Language Barriers Through Voice{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-    {% block content %}{% endblock %}
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="{% url 'translator:home' %}">
+                <svg class="brand-logo" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                    <rect width="32" height="32" rx="8" fill="#2563eb"></rect>
+                    <path d="M16 7a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0v-6a3 3 0 0 0-3-3Z" fill="#ffffff"></path>
+                    <path d="M10.5 15.5a5.5 5.5 0 0 0 11 0M16 21v4M12.5 25h7" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"></path>
+                </svg>
+                <span class="brand-text">VoiceBridge</span>
+            </a>
+
+            <button
+                type="button"
+                class="nav-toggle"
+                id="nav-toggle"
+                aria-expanded="false"
+                aria-controls="primary-nav"
+                aria-label="Toggle navigation menu"
+            >
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+                <span class="nav-toggle-bar"></span>
+            </button>
+
+            <nav class="site-nav" id="primary-nav" aria-label="Primary">
+                <ul class="nav-list">
+                    <li>
+                        <a href="{% url 'translator:home' %}" {% if active_page == 'home' %}aria-current="page"{% endif %}>Home</a>
+                    </li>
+                    <li>
+                        <a href="{% url 'translator:translator' %}" {% if active_page == 'translator' %}aria-current="page"{% endif %}>Translator</a>
+                    </li>
+                    <li>
+                        <a href="{% url 'translator:history' %}" {% if active_page == 'history' %}aria-current="page"{% endif %}>History</a>
+                    </li>
+                    <li>
+                        <a href="{% url 'translator:emergency' %}" {% if active_page == 'emergency' %}aria-current="page"{% endif %}>Emergency Phrases</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% if messages %}
+        <div class="container messages-stack" role="status" aria-live="polite">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <strong>VoiceBridge</strong> — Breaking Language Barriers Through Voice
+            </div>
+            <ul class="footer-links">
+                <li><a href="{% url 'translator:home' %}">Home</a></li>
+                <li><a href="{% url 'translator:translator' %}">Translator</a></li>
+                <li><a href="{% url 'translator:history' %}">History</a></li>
+                <li><a href="{% url 'translator:emergency' %}">Emergency</a></li>
+            </ul>
+        </div>
+    </footer>
+
+    <script src="{% static 'js/translator.js' %}" defer></script>
 </body>
 </html>

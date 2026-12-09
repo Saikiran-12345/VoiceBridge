@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block title %}Translator – VoiceBridge{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="container translator-shell">
+        <div class="page-header">
+            <div>
+                <h1>Voice Translator</h1>
+                <p class="muted-text">Speak or enter a supported Telugu or English phrase to translate and hear it aloud.</p>
+            </div>
+            <div class="mode-switch" role="group" aria-label="Translation mode">
+                <button type="button" class="btn btn-sm btn-primary" id="mode-single-btn" aria-pressed="true">Single Mode</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="mode-conversation-btn" aria-pressed="false">Two-Person Mode</button>
+            </div>
+        </div>
+
+        <div id="browser-warning" class="alert alert-warning" hidden></div>
+
+        <div class="card translator-card">
+            <div class="language-bar">
+                <div class="field">
+                    <label for="source-lang">Source Language</label>
+                    <select id="source-lang" name="source_lang">
+                        {% for code, lang in languages.items %}
+                        <option value="{{ code }}" {% if code == 'te' %}selected{% endif %}>
+                            {{ lang.name }} ({{ lang.native_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="button" id="swap-lang-btn" class="btn btn-icon" aria-label="Swap source and target languages" title="Swap languages">
+                    &#8644;
+                </button>
+
+                <div class="field">
+                    <label for="target-lang">Target Language</label>
+                    <select id="target-lang" name="target_lang">
+                        {% for code, lang in languages.items %}
+                        <option value="{{ code }}" {% if code == 'en' %}selected{% endif %}>
+                            {{ lang.name }} ({{ lang.native_name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="speaker-banner" id="speaker-banner" hidden>
+                <span class="speaker-pill" id="active-speaker-label">Active Speaker: Person A</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="switch-speaker-btn">Switch Turn</button>
+            </div>
+
+            <div class="mic-controls">
+                <button type="button" id="start-record-btn" class="btn btn-primary">Start Recording</button>
+                <button type="button" id="stop-record-btn" class="btn btn-danger" disabled>Stop Recording</button>
+                <span id="recording-status" class="status-pill" role="status" aria-live="polite">Ready</span>
+            </div>
+
+            <div class="io-grid">
+                <div class="io-panel">
+                    <label for="source-text">Recognized Speech / Phrase</label>
+                    <textarea
+                        id="source-text"
+                        rows="4"
+                        placeholder="Speak using the microphone or type a common phrase (e.g. Hello, Thank you, నమస్కారం)..."
+                    ></textarea>
+                    <div class="panel-actions">
+                        <button type="button" id="translate-btn" class="btn btn-primary">Translate</button>
+                    </div>
+                </div>
+
+                <div class="io-panel">
+                    <label for="translated-text">Translated Text</label>
+                    <textarea
+                        id="translated-text"
+                        rows="4"
+                        readonly
+                        placeholder="Translation output will appear here..."
+                    ></textarea>
+                    <div class="panel-actions">
+                        <button type="button" id="play-voice-btn" class="btn btn-accent">Play Translated Voice</button>
+                        <button type="button" id="stop-voice-btn" class="btn btn-secondary">Stop Voice</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="translation-feedback" class="feedback-message" role="status" aria-live="polite" hidden></div>
+
+            <div class="card-footer-actions">
+                <button type="button" id="clear-conversation-btn" class="btn btn-secondary">Clear Conversation</button>
+            </div>
+        </div>
+
+        <section class="card conversation-card" aria-labelledby="conversation-heading">
+            <div class="conversation-header">
+                <h2 id="conversation-heading">Conversation Feed</h2>
+                <span class="muted-text" id="conversation-count">0 messages</span>
+            </div>
+            <div id="conversation-feed" class="conversation-feed">
+                <p class="empty-state" id="conversation-empty">
+                    No messages yet. Start recording or translate a phrase to begin.
+                </p>
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

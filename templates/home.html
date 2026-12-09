@@ -3,8 +3,92 @@
 {% block title %}VoiceBridge – Breaking Language Barriers Through Voice{% endblock %}
 
 {% block content %}
-<main>
-    <h1>VoiceBridge</h1>
-    <p>Breaking Language Barriers Through Voice.</p>
-</main>
+<section id="home" class="hero-section">
+    <div class="container hero-grid">
+        <div class="hero-copy">
+            <span class="badge">Telugu &harr; English Voice MVP</span>
+            <h1>Breaking Language Barriers Through Voice</h1>
+            <p class="hero-subtitle">
+                Speak naturally in Telugu or English and bridge everyday conversations with speech recognition,
+                offline phrasebook translation, and voice playback.
+            </p>
+            <div class="hero-actions">
+                <a href="{% url 'translator:translator' %}" class="btn btn-primary">Start Translating</a>
+                <a href="{% url 'translator:emergency' %}" class="btn btn-secondary">Emergency Phrases</a>
+            </div>
+        </div>
+
+        <div class="hero-preview card">
+            <div class="preview-header">
+                <span class="dot dot-blue"></span>
+                <span>Two-Person Conversation Preview</span>
+            </div>
+            <div class="bubble bubble-a">
+                <span class="bubble-label">Person A &middot; Telugu</span>
+                <p class="bubble-source">నమస్కారం</p>
+                <p class="bubble-target">Hello</p>
+            </div>
+            <div class="bubble bubble-b">
+                <span class="bubble-label">Person B &middot; English</span>
+                <p class="bubble-source">How are you?</p>
+                <p class="bubble-target">మీరు ఎలా ఉన్నారు?</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="about" class="section section-muted">
+    <div class="container about-grid">
+        <div>
+            <h2>About VoiceBridge</h2>
+            <p>
+                VoiceBridge is built to make face-to-face communication easier when two people speak different languages.
+                Person A speaks in Telugu, sees and hears the English translation, and Person B can reply in English
+                right back into Telugu.
+            </p>
+        </div>
+        <div class="about-card card">
+            <h3>Built for Growth</h3>
+            <p>
+                The initial release focuses on reliable Telugu &harr; English phrasebook translation using browser
+                speech APIs and Django SQLite storage, structured cleanly to add Hindi and other Indian languages next.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="section">
+    <div class="container">
+        <div class="section-heading">
+            <h2>Core Capabilities</h2>
+            <p>Focused tools for real conversations without unnecessary complexity.</p>
+        </div>
+
+        <div class="features-grid">
+            <article class="card feature-card">
+                <div class="feature-icon feature-icon-blue" aria-hidden="true">STT</div>
+                <h3>Speech-to-Text</h3>
+                <p>Captures microphone speech via the browser Web Speech API with clear permission and browser checks.</p>
+            </article>
+
+            <article class="card feature-card">
+                <div class="feature-icon feature-icon-purple" aria-hidden="true">TR</div>
+                <h3>Offline Phrasebook</h3>
+                <p>Translates common Telugu &harr; English phrases locally and clearly reports unsupported phrases.</p>
+            </article>
+
+            <article class="card feature-card">
+                <div class="feature-icon feature-icon-blue" aria-hidden="true">TTS</div>
+                <h3>Voice Playback</h3>
+                <p>Reads translations aloud with the SpeechSynthesis API and includes play and stop controls.</p>
+            </article>
+
+            <article class="card feature-card">
+                <div class="feature-icon feature-icon-purple" aria-hidden="true">SOS</div>
+                <h3>Two-Person &amp; Emergency</h3>
+                <p>Alternates speaker turns in conversation mode, saves history to SQLite, and offers quick emergency phrases.</p>
+            </article>
+        </div>
+    </div>
+</section>
 {% endblock %}
